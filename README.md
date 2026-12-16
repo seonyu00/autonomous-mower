@@ -1,52 +1,195 @@
+![Autonomous Mower — 예초기의 작업 구역과 주행 경로를 표현한 개념도](docs/mower-banner.svg)
+
 # 자율주행 예초기 관제 시스템
 
-**지도에서 예초기의 상태와 작업 구역을 확인하고, 영상과 제어 기능을 한 화면에서 살펴보는 관제 시스템입니다.**
+## 프로젝트 소개
 
-이 저장소에는 React 관제 웹, Spring Boot 서버, Jetson 연동 코드와 실제 장비 없이 통신을 살펴볼 수 있는 Edge Mock이 함께 있습니다.
+**2026 충북대학교 소프트웨어학부 캡스톤디자인 · Autonomous Mower · 3인 팀**
 
-[주요 기능](#주요-기능) · [시스템 구성](#시스템-구성) · [구현과 검증 범위](#구현과-검증-범위) · [로컬 실행](#로컬-개발-환경-실행) · [상세 문서](#상세-문서)
+기존 HD-7000W 예초기는 작업자가 리모컨으로 매번 이동 방향과 회전 시점을 정해야 했습니다. 팀은 반복 조작을 줄이기 위해 지도에 작업 구역을 그리면 예초기가 왕복 경로를 계산하고 따라가도록 개발했습니다.
+
+저는 **React 관제 화면부터 Spring Boot 서버, Jetson 장비 연동까지** 관제 소프트웨어 개발과 배포 환경 구축을 담당했습니다.
+
+![야간 주행 중 예초기의 GPS 이동 궤적과 현장 촬영 영상 비교](docs/showcase/field-run.gif)
+
+**야간 주행 시연** · 왼쪽은 주행 로그로 재현한 계획 경로와 GPS 이동 궤적입니다. 오른쪽은 예초기가 수풀 근처에서 방향을 바꾸는 실제 촬영 장면입니다. 원본의 슬로모션을 유지했습니다.
+
+| HD-7000W 예초기 | 관제 지도에서 지정한 작업 구역 |
+| :---: | :---: |
+| ![궤도형 HD-7000W 예초기](docs/showcase/mower.jpg) | ![네이버 지도 위에 녹색 다각형으로 지정한 작업 구역](docs/showcase/map.jpg) |
+
+관제자는 브라우저에서 예초기의 위치와 카메라 영상을 보며 주행 명령을 보내고, 작업 후에는 저장된 경로를 지도에서 다시 재생할 수 있습니다.
+
+> **실장비 시험** · 관제 웹에서 보낸 명령으로 실제 예초기의 주행 모터가 움직이는 것을 확인했습니다.
+
+[담당 업무](#담당-업무-및-기여도) · [주요 기능](#주요-기능) · [주행 원리](#주행-원리) · [시스템 구성](#시스템-구성) · [기술 스택](#기술-스택) · [핵심 코드](#핵심-코드) · [트러블슈팅](#트러블슈팅) · [현장 시험](#구현과-검증-범위) · [상세 문서](#상세-문서) · [로컬 실행](#로컬-개발-환경-실행)
+
+## 담당 업무 및 기여도
+
+팀원 한 명은 비전 인식과 작업 구역을 덮는 경로 계획(CPP)을, 다른 한 명은 하드웨어·펌웨어와 센서·경로 추종 통합을 담당했습니다. 저는 이들이 만든 모듈을 관제 웹과 연결했습니다.
+
+| 담당 영역 | 직접 구현한 내용 |
+| --- | --- |
+| **웹 대시보드** | React와 TypeScript로 지도 기반 작업 구역 편집, 실시간 상태 표시, 주행 이력 재생 화면을 구현했습니다. |
+| **백엔드** | Spring Boot에서 사용자 인증과 로봇별 제어권을 관리하고, WebSocket과 STOMP로 장비 상태를 웹에 전달했습니다. |
+| **데이터베이스** | PostgreSQL과 PostGIS에 작업 구역과 GPS 이력을 저장하고, 좌표 추가 시 기존 경로 전체를 다시 쓰지 않도록 개선했습니다. |
+| **MQTT 통신** | 서버와 장비 사이의 명령·상태 메시지를 연동하고, 장비가 보낸 응답(ACK)으로 명령 처리 상태를 추적했습니다. |
+| **웹–Jetson 제어 연동** | 웹의 수동 주행 요청을 Jetson의 제어 인터페이스에 연결하고, 실장비에서 주행 모터의 동작을 확인했습니다. |
+| **실시간 영상** | Jetson 카메라 영상을 MediaMTX와 WebRTC로 브라우저에 전송하고 첫 영상이 표시되기까지의 지연을 줄였습니다. |
+| **서버·네트워크 구축** | Vercel에 배포한 웹과 PC 서버를 Tailscale Funnel로 연결하고, Jetson과 서버 간 MQTT 통신에 TLS와 접근 제어를 적용했습니다. |
 
 ## 주요 기능
 
-| 기능 | 관제 화면에서 할 수 있는 일 |
+| 단계 | 관제 화면에서 할 수 있는 일 |
 | --- | --- |
-| 로봇 상태 | 선택한 로봇의 위치와 수신된 상태 정보를 확인합니다. |
-| 작업 구역 | 지도에서 작업 구역을 조회·편집하고 예정 경로를 미리 봅니다. |
-| 원격 제어 | 제어권을 획득한 뒤 수동 명령을 보내고 긴급 정지를 요청합니다. |
-| 영상 | 연결된 카메라 영상을 확인하고 영상 프레임을 저장합니다. |
-| 이력과 로그 | 저장된 이동 이력과 이벤트, 스냅샷을 확인합니다. |
+| **작업 준비** | 지도에서 작업 구역의 경계를 편집하고 선택한 예초기의 위치와 센서 상태를 확인합니다. |
+| **원격 제어** | 제어권을 획득한 뒤 수동 주행 명령을 보냅니다. 필요할 때 긴급 정지(E-Stop)를 요청합니다. |
+| **주행 모니터링** | Jetson이 보낸 경로와 장애물 위치를 지도에서 확인하고 좌우 모터의 PWM 명령값을 살펴봅니다. |
+| **실시간 영상** | 카메라 영상을 브라우저에서 재생하고 필요한 장면을 스냅샷으로 저장합니다. |
+| **작업 복기** | 이동 이력과 이벤트, 스냅샷을 조회하고 저장된 AUTO 세션의 주행 경로를 지도에서 재생합니다. |
 
-일부 화면과 데이터는 개발 설정에 따라 Mock을 사용할 수 있습니다. 기능별 구현 범위는 [프로젝트 인벤토리](docs/project-inventory.md)를 참고하세요.
+### 관제 웹에서 주행 이력 재생
+
+![관제 웹 지도에서 작업 구역과 시간에 따라 달라지는 주행 경로를 재생하는 화면](docs/showcase/web-replay.gif)
+
+작업 이력에서 저장된 세션을 선택하면 지도 위에 당시 경로와 예초기 위치가 표시됩니다. 하단 재생 막대로 원하는 시점의 주행 상황을 다시 확인할 수 있습니다.
+
+## 주행 원리
+
+이 절의 GIF는 팀 발표 영상에서 발췌한 **동작 원리 애니메이션**입니다. 실제 주행 로그는 [현장 시험 결과](#구현과-검증-범위)에서 볼 수 있습니다.
+
+<table>
+<tr>
+<td width="44%"><img src="docs/showcase/route.gif" alt="작업 구역 안에서 직진과 회전을 반복하는 예초기"></td>
+<td>
+
+**1. 위치와 방향 파악**<br>
+RTK GPS와 IMU로 예초기의 위치와 진행 방향을 추정합니다.
+
+**2. 왕복 경로 계산**<br>
+작업 구역 안에 평행한 주행선을 배치하고, 예초 폭보다 선 간격을 좁혀 인접한 구간이 겹치도록 합니다.
+
+**3. 경로 추종과 관제**<br>
+예초기는 계획한 경로를 따라가고, 관제 웹은 장비가 보낸 위치와 경로를 지도에 표시합니다.
+
+</td>
+</tr>
+</table>
+
+<details>
+<summary>센서에서 관제 웹과 모터까지의 신호 흐름 보기</summary>
+
+![센서 입력을 Jetson이 처리해 관제 웹과 STM32로 전달하는 과정](docs/showcase/pipeline.gif)
+
+![예초기에 장착한 제어함 내부의 Jetson과 STM32 및 배선](docs/showcase/controller.jpg)
+
+</details>
+
+<details>
+<summary>현장 리모컨의 수동 조작 우선 설계 보기</summary>
+
+![자율주행 중 현장 리모컨 입력으로 수동 조작으로 전환하는 설계 예시](docs/showcase/remote.gif)
+
+이 장면은 제어 우선순위를 설명합니다. 실제 전환 시간과 물리적 정지 성능은 별도 시험이 필요합니다.
+
+</details>
 
 ## 시스템 구성
 
-```text
-                       관제 사용자
-                            │
-                     React 관제 웹
-                  ┌─────────┼─────────┐
-            REST / 실시간 상태       영상 수신
-                  │                    │
-          Spring Boot 서버      MediaMTX · WebRTC
-             │         │               ▲
-       PostgreSQL   MQTT 브로커     Jetson 영상
-        / PostGIS       │
-                   Jetson 또는
-                    Edge Mock
-```
+웹에서 보낸 명령은 관제 서버와 MQTT 브로커를 거쳐 장비로 전달됩니다. 장비가 보고한 위치와 상태는 반대 방향으로 돌아오고, 카메라 영상은 별도의 WebRTC 연결로 전송됩니다.
 
-| 구성 요소 | 역할 | 주요 기술 |
-| --- | --- | --- |
-| 관제 웹 | 지도, 제어, 영상과 상태 표시 | React, TypeScript, Vite |
-| 관제 서버 | 인증, 데이터 관리, 제어 요청과 실시간 메시지 처리 | Java, Spring Boot |
-| 데이터 저장 | 위치와 작업 구역을 포함한 관제 데이터 저장 | PostgreSQL, PostGIS |
-| 통신·장비 | 서버와 장비 사이의 메시지 전달 및 영상 연동 | Eclipse Mosquitto, MQTT, ROS 2, MediaMTX |
-| 개발 환경 | 실제 장비 없이 메시지 흐름 확인 | Docker Compose, Edge Mock |
+![관제 웹과 서버, 예초기 사이의 제어 명령과 상태 및 영상 전송 구조](docs/mower-architecture.svg)
+
+[구성도 크게 보기](docs/mower-architecture.svg) · [장비 없이 시험하는 Edge Mock](tools/edge-mock-client/)
+
+## 기술 스택
+
+**[관제 웹](frontend/)** · 지도, 제어 패널, 영상과 이력 재생
+
+![React · TypeScript · Vite](docs/stack/web.svg)
+
+**[관제 서버](backend/)** · 인증, 제어권 관리, 명령 발행과 실시간 상태 전달
+
+![Java 21 · Spring Boot](docs/stack/server.svg)
+
+**[데이터 저장](backend/src/main/resources/db/migration/)** · 작업 구역의 공간 정보와 위치 이력 저장
+
+![PostgreSQL · PostGIS](docs/stack/data.svg)
+
+**[장비 연동](edge/jetson-client/)** · 명령 검증, 주행 제어기 연동과 상태 보고
+
+![Python · MQTT · ROS 2](docs/stack/edge.svg)
+
+**[영상 전송](edge/jetson-video/)** · 카메라 영상의 실시간 전송
+
+![MediaMTX · WebRTC](docs/stack/video.svg)
+
+**[개발 환경](tools/edge-mock-client/)** · 실제 장비 없이 MQTT 메시지 흐름 확인
+
+![Docker Compose · Eclipse Mosquitto · Node.js](docs/stack/dev.svg)
+
+## 핵심 코드
+
+**한 대의 예초기를 여러 사람이 동시에 조작하면 어떻게 될까요?**
+
+[웹 제어 API](frontend/src/features/control/controlApi.ts)에서 로봇별 제어권을 요청합니다. 서버는 제어권과 요청의 유효성을 검사하고 [MQTT 발행기](backend/src/main/java/com/autonomousmower/mqtt/service/MqttCommandPublisher.java)를 통해 장비에 명령을 보냅니다. [제어권 처리 흐름](docs/learning/04-control-lock-flow.md)에서 획득과 만료 과정을 볼 수 있습니다.
+
+**지도 위 위치와 카메라 영상은 어떻게 갱신될까요?**
+
+[텔레메트리](docs/learning/03-telemetry-flow.md)는 서버가 MQTT로 수신해 저장하고 웹 구독자에게 전달합니다. [카메라 영상](docs/learning/11-jetson-camera-video-flow.md)은 MediaMTX에서 브라우저로 전송합니다. 위치가 갱신돼도 영상이 보이지 않는 경우 두 연결을 따로 점검할 수 있습니다.
+
+**주행이 끝난 뒤 어떤 경로를 지났는지 어떻게 확인할까요?**
+
+[서버의 주행 기록 API](backend/src/main/java/com/autonomousmower/history/controller/RunReplayController.java)와 [웹 이력 화면](frontend/src/pages/HistoryPage.tsx)이 저장된 세션을 연결합니다. [지도 재생 레이어](frontend/src/features/history/components/HistoryReplayLayer.tsx)에서 시간에 따른 이동을 확인할 수 있습니다.
+
+## 트러블슈팅
+
+### 1. WebRTC 연결 후에도 첫 영상이 늦게 표시되는 문제
+
+스트림을 시작하고 약 18초가 지나야 영상이 보인다는 현장 보고가 있었습니다. WebRTC 연결 과정과 영상 복호화 과정을 나눠 살펴보니, Jetson 인코더에서 새 시청자가 복호화를 시작할 수 있는 기준 프레임(IDR)의 기본 간격이 256프레임이었습니다. 15fps에서는 다음 IDR까지 약 17초를 기다릴 수 있었습니다.
+
+IDR 간격을 초당 프레임 수와 같게 설정해 약 1초마다 기준 프레임을 보내도록 했습니다. 실제 배포 웹에서 스트림 시작 요청부터 프레임 수신 표시까지 세 번 측정한 결과는 **평균 3.444초**였습니다. 기존 18초는 현장 관찰값이라 개선율은 계산하지 않았습니다. [인코더 설정과 측정 기록](https://github.com/seonyu00/autonomous-mower/commit/8624947)
+
+### 2. GPS 좌표 하나를 추가할 때마다 전체 경로를 다시 저장하는 문제
+
+주행이 길어질수록 새 좌표를 저장할 때 기존 위치 행을 모두 삭제하고 다시 삽입하는 비용이 커졌습니다. JPA 컬렉션을 `Set`으로 바꾼 뒤에도 DB에서 같은 동작을 확인했습니다.
+
+작업별로 위치에 저장 순번을 부여해 새 좌표만 추가하고, 지도에 보여줄 경로는 측정 시각순으로 정렬했습니다. 격리한 PostgreSQL/PostGIS에서 GPS 300건을 입력해 **위치 행 삽입 300건, 삭제 0건**을 확인했습니다. [저장 방식 변경과 회귀 검사](https://github.com/seonyu00/autonomous-mower/commit/db68f30)
+
+### 3. DB 중단 중 수신한 작업 기록을 복구하는 문제
+
+PostgreSQL이 중단되면 그동안 받은 위치와 작업 종료 신호를 저장할 수 없었습니다. 서버가 신호를 로컬 SQLite에 보관하고, DB가 복구되면 중복을 확인하며 다시 저장하도록 했습니다.
+
+격리한 PostgreSQL을 중단하고 중복 GPS를 포함한 모의 신호 6건을 보냈습니다. SQLite 파일을 닫고 다시 열어도 **6건이 모두 남아 있었고**, DB 복구 후에는 대기열이 비었습니다. 기존 기록을 포함해 고유 신호 7건이 저장됐고 중복 좌표는 추가되지 않았습니다. [임시 저장 구현](https://github.com/seonyu00/autonomous-mower/commit/29853fb) · [장애 복구 시험](https://github.com/seonyu00/autonomous-mower/commit/4c79678)
+
+### 4. 두 사용자가 같은 작업 구역을 저장할 때 발생하는 충돌
+
+서버가 조회한 버전만 비교하면 두 요청이 동시에 같은 버전을 읽고 모두 검사를 통과할 수 있었습니다. 수정에는 JPA `@Version`으로 낙관적 잠금을 적용하고, 최초 생성에는 로봇별 고유 제약을 추가했습니다. 충돌 시 서버는 HTTP 409를 반환하고 웹은 사용자가 편집한 꼭짓점을 유지합니다.
+
+PostgreSQL에서 두 트랜잭션으로 동일 버전 수정과 최초 생성을 각각 시험했습니다. **두 경우 모두 한 요청만 저장에 성공**했습니다. [동시성 처리와 통합 시험](https://github.com/seonyu00/autonomous-mower/commit/02cbd36)
 
 ## 구현과 검증 범위
 
+### 팀 현장 주행 시험
+
+| 시험 조건 | 완주 구간 | 경로에서 벗어난 거리의 RMS |
+| --- | ---: | ---: |
+| 7 × 7 m 구역 · 엔진 OFF · 결과보고서와 포스터 | 20 / 20 | 7.3 cm |
+| 11월 5일 · 예초 날 OFF · 주행 로그 | 17 / 17 | 7.9 cm |
+
+아래는 **11월 5일에 199초 동안 주행한 기록**입니다. 왼쪽은 계획 경로와 실제 궤적을 겹친 그림이고, 오른쪽은 직진 중 기준선에서 좌우로 얼마나 벗어났는지를 시간순으로 보여줍니다.
+
+![11월 5일 예초 날을 끈 시험의 계획 경로와 실제 궤적 및 횡방향 오차 그래프](docs/showcase/track.png)
+
+완주 구간 수는 계획한 주행 구간을 끝까지 따라간 횟수입니다. 실제로 풀이 깎인 면적이나 웹에서 작업을 시작해 예초까지 마친 횟수를 뜻하지 않습니다.
+
+### 관제 시스템 검증 범위
+
+개발 설정에 따라 일부 화면과 데이터는 Mock을 사용합니다. [프로젝트 인벤토리](docs/project-inventory.md)에서 기능별 구현 범위를 확인할 수 있습니다.
+
 - 관제 지도에서는 웹 CPP 예정 경로 미리보기를 제공하지 않습니다. Jetson 경로 표시는 별도로 제공하며 주행 승인이나 실제 주행 검증을 의미하지 않습니다.
-- Edge Mock과 소프트웨어 테스트는 통신·화면 흐름을 확인하는 수단입니다. 실제 모터, 예초 장치 또는 주행 안전이 검증됐다는 뜻은 아닙니다.
+- 웹 제어 시험에서는 관제 명령에 따른 주행 모터 동작을 확인했습니다. 위 팀 주행 시험과는 별개이며, 물리적 긴급 정지와 예초 날 작동은 이 결과만으로 판단할 수 없습니다.
+- Edge Mock은 실제 장비 없이 통신과 화면 흐름을 시험하는 데 사용합니다.
 - 실제 Jetson 상태 전송과 카메라 영상은 특정 시연 환경에서 확인한 기록이 있습니다. 장비·네트워크·센서별 검증 범위와 남은 과제는 [개발 로그](docs/development-log.md)와 [프로젝트 인벤토리](docs/project-inventory.md)에서 확인하세요.
 - 영상, 제어 및 장비 연결은 각 서비스와 네트워크 설정이 준비되어야 합니다. 웹 화면이 열리거나 백엔드 health가 정상이어도 전체 장비가 정상 동작한다는 뜻은 아닙니다.
 
@@ -63,6 +206,9 @@
 인프라는 Docker Compose로 띄우고, Spring Boot 백엔드, React 프론트엔드, Edge Mock은 각각 로컬 프로세스로 실행합니다. 문서의 `<...>` 값은 실제 로컬 환경값으로 교체해야 하는 placeholder입니다.
 
 PC 시연용 보안 설정을 적용한 환경은 아래 [PC 시연 환경 재실행](#pc-시연-환경-재실행)을 따른다. `docker compose up`만 실행하는 기존 절차는 평문·익명 접속을 사용하는 로컬 개발용이다.
+
+<details>
+<summary><strong>개발 환경 준비와 실행 순서 펼치기</strong> · 인프라 → 서버 → Edge Mock → 웹</summary>
 
 ## 준비물
 
@@ -171,7 +317,12 @@ http://localhost:5173/login
 
 로컬 관리자 계정으로 로그인한 뒤 지도 보기의 제어 패널에서 흐름을 확인하면 됩니다.
 
+</details>
+
 ## Vercel 프론트와 PC 백엔드의 접속 설정
+
+<details>
+<summary>배포 주소와 인증 설정 펼치기</summary>
 
 REST API와 `/ws`는 `APP_ALLOWED_ORIGINS`의 허용 목록을 공유한다. 기본값은 `http://localhost:5173,http://127.0.0.1:5173`이다. 다른 로컬 포트나 실제 Vercel 주소를 사용하면 해당 Origin을 목록에 추가한다. Origin은 `https://` 또는 `http://`로 시작하며 경로·끝 슬래시·와일드카드를 포함하지 않아야 한다. 브라우저가 생략하는 기본 포트(HTTP의 `:80`, HTTPS의 `:443`)도 생략한다. 빈 포트와 65535를 넘는 포트를 포함한 잘못된 목록은 백엔드 시작 시 거부한다.
 
@@ -201,7 +352,12 @@ Compose의 PostgreSQL 호스트 포트는 `127.0.0.1`에 바인딩한다. 백엔
 
 2026-10-19의 3-A에서는 위 코드·설정을 준비했고, 3-B-1에서는 아래 격리 브로커로 MQTT 보안을 검증했다. 2026-10-20에는 PC 서비스 보안 설정과 Funnel 공개를 적용하고 공개 중계 서버를 거친 HTTPS·WSS 검사를 통과했다. 2026-10-21에는 Vercel 빌드의 환경변수 반영과 PC Chrome의 고정 도메인 로그인·지도 표시, 실제 Jetson의 상태 전송을 확인했다. 2026-10-22에는 Tailscale에 연결된 PC의 배포 관제 웹에서 실제 카메라 WebRTC 재생을 확인했다. Tailscale을 사용하지 않는 외부 기기의 영상 시청은 별도 범위다. 상세 결과는 [개발 로그](docs/development-log.md)의 해당 날짜 항목을 참고한다.
 
+</details>
+
 ## MQTT 인증·ACL·TLS의 격리 검증
+
+<details>
+<summary>테스트 브로커 구성과 검증 절차 펼치기</summary>
 
 `docker-compose.mqtt-security.yml`은 기존 개발 Compose와 별도 프로젝트로 동작한다. 호스트의 `127.0.0.1:18886`에서만 TLS를 받고 익명 접속을 거부한다. 기존 `1883` 브로커·DB·실제 로봇에는 연결하지 않는다. 이 구성은 테스트 전용이며 기존 개발 브로커의 익명 접속 설정을 바꾸지 않는다. 기존 개발 구성을 그대로 외부에 공개하면 안 된다.
 
@@ -264,7 +420,12 @@ Remove-Item Env:MQTT_SECURITY_CONFIG, Env:MQTT_SECURITY_DIR, Env:MQTT_SECURITY_C
 
 이 검사는 PC의 소프트웨어 통신 검증이다. REST→DB→STOMP 전체 흐름, 팀원 장비의 실제 설정, Jetson·STM32·물리 동작, 시연 브로커 전환과 외부 통신 암호화를 검증한 결과는 아니다. `verify:control`의 익명 loopback 전제를 풀어 운영 브로커에 사용하지 않는다.
 
+</details>
+
 ## PC 시연 환경 재실행
+
+<details>
+<summary>PC 서비스와 Jetson 연결 절차 펼치기</summary>
 
 3-B-2의 PC 적용은 기존 PostgreSQL 볼륨을 유지하고 DB·API·MQTT를 PC 내부에만 연다. 기존 개발 설정에 `docker-compose.pc-demo.yml`을 함께 적용하며, 포트 목록을 `!override`로 교체하므로 Compose 2.24.4 이상이 필요하다.
 
@@ -302,7 +463,7 @@ MQTT의 컨테이너 내부 포트는 8883이지만 PC 호스트 포트는 18883
 
 ### Jetson의 Tailscale 전용 MQTT 접속
 
-센서별 미수신 지원 코드에서는 기존 `telemetry` 토픽의 1Hz 메시지에 각 측정값 또는 `null`을 보낸다. GPS만 수신하면 위치부터 표시하고 배터리·속도 등은 `미수신`으로 둔다. 실제 `0%`·`0 m/s`는 숫자로 표시한다. 이 변경을 배포하려면 백엔드의 V10 마이그레이션과 프론트·장비 코드를 함께 적용해야 하며, 아래 MQTT 접속 경로만 켜는 것으로 코드가 갱신되지는 않는다. 필드 규칙은 [MQTT 계약](docs/mqtt-topic-contract.md#telemetry-payload)과 [실시간 API 계약](docs/api-contract.md#41-topicrobotsrobotidtelemetry)을 따른다.
+센서별 미수신 지원 코드에서는 기존 `telemetry` 토픽의 1Hz 메시지에 각 측정값 또는 `null`을 보낸다. GPS만 수신하면 위치부터 표시하고 속도는 `미수신`으로 둔다. 현재 웹의 실데이터 모드에서 배터리 값이 없을 때 표시하는 `70%`는 측정값이 아니다. 실제 `0%`·`0 m/s`는 숫자로 표시한다. 이 변경을 배포하려면 백엔드의 V10 마이그레이션과 프론트·장비 코드를 함께 적용해야 하며, 아래 MQTT 접속 경로만 켜는 것으로 코드가 갱신되지는 않는다. 필드 규칙은 [MQTT 계약](docs/mqtt-topic-contract.md#telemetry-payload)과 [실시간 API 계약](docs/api-contract.md#41-topicrobotsrobotidtelemetry)을 따른다.
 
 PC와 Jetson에서 Tailscale이 연결된 상태로 PC의 TLS 브로커를 먼저 기동한다. 장비 계정·로봇별 ACL·CA와 Jetson의 실제 설정을 준비한 PC에서 다음 명령으로 내부 접속 경로를 관리한다. `mqtt.ps1` 자체가 계정이나 인증서를 발급하지는 않는다.
 
@@ -326,7 +487,12 @@ Jetson의 접속 URL은 `mqtts://<PC_TAILSCALE_DNS>:18883`이며 인증서 SAN�
 
 백엔드는 실제 배포 프론트 Origin을 `APP_ALLOWED_ORIGINS`에 포함한다. 이 단계의 HTTP·WS 검증은 PC 내부 검증이며 HTTPS·WSS의 외부 접속 검증이 아니다. Funnel을 준비·검증한 뒤 Vercel의 `VITE_API_BASE_URL`과 `VITE_WSS_URL`을 등록하고 다시 배포한다. 실제 공개 주소가 준비되기 전에는 위 loopback 주소를 Vercel에 넣지 않는다.
 
+</details>
+
 ## Funnel로 웹 API 공개
+
+<details>
+<summary>외부 접속 설정과 종료 절차 펼치기</summary>
 
 Funnel은 인터넷의 HTTPS·WSS 요청을 PC의 HTTP·WebSocket 백엔드로 전달한다. 웹 화면은 Vercel에 있고 데이터 처리와 로그인은 PC가 담당한다. DB와 MQTT 포트를 Funnel 대상으로 지정하지 않는다. PC·Tailscale·백엔드가 실행 중이어야 요청을 처리할 수 있다.
 
@@ -354,7 +520,12 @@ VITE_WSS_URL=wss://<BACKEND_HOST>/ws
 
 2026-10-20에는 Start·Stop과 공개 중계 경로의 HTTPS·WSS 13개 검사를 통과했다. 같은 PC에서는 DNS가 내부 Tailscale 주소를 반환할 수 있어 공개 DNS-over-HTTPS 응답의 중계 주소로 연결하고 원래 호스트명·SNI·인증서 검증을 유지했다. 외부 기기의 Vercel 브라우저 검증은 별도로 진행한다.
 
+</details>
+
 ## 통합 Smoke Flow
+
+<details>
+<summary>Edge Mock 명령 확인과 개발 환경 종료 펼치기</summary>
 
 UI로 확인하거나 프론트엔드 개발 서버 proxy를 통해 직접 호출할 수 있습니다.
 
@@ -390,3 +561,5 @@ docker compose down
 ```powershell
 docker compose down -v
 ```
+
+</details>

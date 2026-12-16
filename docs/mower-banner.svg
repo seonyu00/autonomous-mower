@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 300" role="img" aria-labelledby="title">
+  <title id="title">Autonomous Mower · 작업 구역과 예초기의 주행 경로 개념도</title>
+  <defs>
+    <pattern id="grid" width="28" height="28" patternUnits="userSpaceOnUse">
+      <path d="M28 0H0V28" fill="none" stroke="#82d8c2" stroke-opacity=".13"/>
+    </pattern>
+    <linearGradient id="sky">
+      <stop stop-color="#0a1929"/><stop offset="1" stop-color="#10483e"/>
+    </linearGradient>
+  </defs>
+  <rect width="1120" height="300" rx="18" fill="url(#sky)"/>
+  <path fill="url(#grid)" d="M560 0h560v300H560z"/>
+  <g font-family="Arial, sans-serif">
+    <text x="50" y="72" font-size="16" letter-spacing="4" fill="#8df5c9">FIELD ROBOTICS</text>
+    <text x="47" y="154" font-size="58" font-weight="700" letter-spacing="-2" fill="white">Autonomous Mower</text>
+    <text x="51" y="215" font-size="21" fill="#c3d9df">Web Control   /   Live Telemetry   /   Mission Replay</text>
+  </g>
+  <g transform="rotate(-8 846 150)">
+    <path d="M646 58H980L1048 116V243H646Z" stroke="#6dcdb4" stroke-width="2" fill="#184f47"/>
+    <path d="M680 210V107Q680 87 700 87T720 107V195Q720 215 740 215T760 195V107Q760 87 780 87T800 107V195Q800 215 820 215T840 195V142" stroke="#a0f779" stroke-width="6" fill="none"/>
+    <path d="M840 142V107Q840 87 860 87T880 107V195Q880 215 900 215T920 195V107Q920 87 940 87T960 107V195Q960 215 980 215T1000 195V122" stroke="#bde0d5" stroke-dasharray="7 7" stroke-width="3" fill="none"/>
+    <circle cx="680" cy="210" r="8" fill="white"/>
+    <g transform="translate(840 142)">
+      <circle r="43" fill="#82f5cb" fill-opacity=".18" stroke="#82f5cb"/>
+      <rect x="-28" y="-22" width="56" height="44" rx="9" fill="#081e27"/>
+      <rect x="-18" y="-27" width="36" height="54" rx="7" fill="#e1fff6"/>
+      <path d="M-10 5L0-13 10 5 0 1Z" fill="#135149"/>
+    </g>
+  </g>
+</svg>
