@@ -1,0 +1,85 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1140" height="685" viewBox="0 0 1140 685" font-family="Arial, Malgun Gothic, sans-serif"><title>장비별 작업 구역과 주행 이력</title>
+<rect x="1" y="1" width="1138" height="683" rx="12" fill="#f5f9fa" stroke="#ccdadc" stroke-width="1.5"/>
+<text x="34" y="43" font-size="17" font-weight="600" fill="#06765e" text-anchor="start">01    /    DATA MODEL</text>
+<text x="34" y="85" font-size="31" font-weight="600" fill="#102f36" text-anchor="start">장비별 작업 구역과 주행 이력</text>
+<text x="1104" y="81" font-size="17" font-weight="600" fill="#42606b" text-anchor="end">핵심 테이블 7개 · 주요 열만 표시</text>
+<rect x="34" y="220" width="320" height="158" rx="12" fill="#fff" stroke="#ccdadc" stroke-width="1.5"/>
+<rect x="34" y="220" width="320" height="44" rx="9" fill="#06765e" stroke="#06765e" stroke-width="1.5"/>
+<text x="50" y="249" font-size="20" font-weight="600" fill="white" text-anchor="start">robot</text>
+<text x="49" y="294" font-size="15" font-weight="600" fill="#06765e" text-anchor="start">PK</text>
+<text x="115" y="294" font-size="17" font-weight="500" fill="#102f36" text-anchor="start">robot_id</text>
+<text x="49" y="326" font-size="15" font-weight="600" fill="#06765e" text-anchor="start"></text>
+<text x="115" y="326" font-size="17" font-weight="500" fill="#102f36" text-anchor="start">model_name</text>
+<text x="49" y="358" font-size="15" font-weight="600" fill="#06765e" text-anchor="start"></text>
+<text x="115" y="358" font-size="17" font-weight="500" fill="#102f36" text-anchor="start">enabled</text>
+<rect x="410" y="117" width="320" height="158" rx="12" fill="#fff" stroke="#ccdadc" stroke-width="1.5"/>
+<rect x="410" y="117" width="320" height="44" rx="9" fill="#102f36" stroke="#102f36" stroke-width="1.5"/>
+<text x="426" y="146" font-size="20" font-weight="600" fill="white" text-anchor="start">work_zone</text>
+<text x="425" y="191" font-size="15" font-weight="600" fill="#06765e" text-anchor="start">PK</text>
+<text x="491" y="191" font-size="17" font-weight="500" fill="#102f36" text-anchor="start">zone_id</text>
+<text x="425" y="223" font-size="15" font-weight="600" fill="#06765e" text-anchor="start">FK UQ</text>
+<text x="491" y="223" font-size="17" font-weight="500" fill="#102f36" text-anchor="start">robot_id</text>
+<text x="425" y="255" font-size="15" font-weight="600" fill="#06765e" text-anchor="start"></text>
+<text x="491" y="255" font-size="17" font-weight="500" fill="#102f36" text-anchor="start">zone_polygon · version</text>
+<rect x="410" y="320" width="320" height="158" rx="12" fill="#fff" stroke="#ccdadc" stroke-width="1.5"/>
+<rect x="410" y="320" width="320" height="44" rx="9" fill="#2459aa" stroke="#2459aa" stroke-width="1.5"/>
+<text x="426" y="349" font-size="20" font-weight="600" fill="white" text-anchor="start">autonomous_run</text>
+<text x="425" y="394" font-size="15" font-weight="600" fill="#06765e" text-anchor="start">PK</text>
+<text x="491" y="394" font-size="17" font-weight="500" fill="#102f36" text-anchor="start">id</text>
+<text x="425" y="426" font-size="15" font-weight="600" fill="#06765e" text-anchor="start">FK</text>
+<text x="491" y="426" font-size="17" font-weight="500" fill="#102f36" text-anchor="start">robot_id</text>
+<text x="425" y="458" font-size="15" font-weight="600" fill="#06765e" text-anchor="start"></text>
+<text x="491" y="458" font-size="17" font-weight="500" fill="#102f36" text-anchor="start">started_at · ended_at</text>
+<rect x="786" y="320" width="320" height="158" rx="12" fill="#fff" stroke="#ccdadc" stroke-width="1.5"/>
+<rect x="786" y="320" width="320" height="44" rx="9" fill="#2459aa" stroke="#2459aa" stroke-width="1.5"/>
+<text x="802" y="349" font-size="20" font-weight="600" fill="white" text-anchor="start">autonomous_run_position</text>
+<text x="801" y="394" font-size="15" font-weight="600" fill="#06765e" text-anchor="start">PK FK</text>
+<text x="867" y="394" font-size="17" font-weight="500" fill="#102f36" text-anchor="start">run_id</text>
+<text x="801" y="426" font-size="15" font-weight="600" fill="#06765e" text-anchor="start">PK</text>
+<text x="867" y="426" font-size="17" font-weight="500" fill="#102f36" text-anchor="start">measured_at</text>
+<text x="801" y="458" font-size="15" font-weight="600" fill="#06765e" text-anchor="start"></text>
+<text x="867" y="458" font-size="17" font-weight="500" fill="#102f36" text-anchor="start">position_index</text>
+<rect x="786" y="117" width="320" height="158" rx="12" fill="#fff" stroke="#ccdadc" stroke-width="1.5"/>
+<rect x="786" y="117" width="320" height="44" rx="9" fill="#102f36" stroke="#102f36" stroke-width="1.5"/>
+<text x="802" y="146" font-size="20" font-weight="600" fill="white" text-anchor="start">telemetry_log</text>
+<text x="801" y="191" font-size="15" font-weight="600" fill="#06765e" text-anchor="start">PK</text>
+<text x="867" y="191" font-size="17" font-weight="500" fill="#102f36" text-anchor="start">log_id</text>
+<text x="801" y="223" font-size="15" font-weight="600" fill="#06765e" text-anchor="start">FK</text>
+<text x="867" y="223" font-size="17" font-weight="500" fill="#102f36" text-anchor="start">robot_id</text>
+<text x="801" y="255" font-size="15" font-weight="600" fill="#06765e" text-anchor="start"></text>
+<text x="867" y="255" font-size="17" font-weight="500" fill="#102f36" text-anchor="start">recorded_at · location_point</text>
+<rect x="34" y="493" width="320" height="158" rx="12" fill="#fff" stroke="#ccdadc" stroke-width="1.5"/>
+<rect x="34" y="493" width="320" height="44" rx="9" fill="#102f36" stroke="#102f36" stroke-width="1.5"/>
+<text x="50" y="522" font-size="20" font-weight="600" fill="white" text-anchor="start">command_execution</text>
+<text x="49" y="567" font-size="15" font-weight="600" fill="#06765e" text-anchor="start">PK</text>
+<text x="115" y="567" font-size="17" font-weight="500" fill="#102f36" text-anchor="start">command_id</text>
+<text x="49" y="599" font-size="15" font-weight="600" fill="#06765e" text-anchor="start">FK</text>
+<text x="115" y="599" font-size="17" font-weight="500" fill="#102f36" text-anchor="start">robot_id</text>
+<text x="49" y="631" font-size="15" font-weight="600" fill="#06765e" text-anchor="start"></text>
+<text x="115" y="631" font-size="17" font-weight="500" fill="#102f36" text-anchor="start">status · acked_at</text>
+<rect x="786" y="493" width="320" height="158" rx="12" fill="#fff" stroke="#ccdadc" stroke-width="1.5"/>
+<rect x="786" y="493" width="320" height="44" rx="9" fill="#102f36" stroke="#102f36" stroke-width="1.5"/>
+<text x="802" y="522" font-size="20" font-weight="600" fill="white" text-anchor="start">robot_event</text>
+<text x="801" y="567" font-size="15" font-weight="600" fill="#06765e" text-anchor="start">PK</text>
+<text x="867" y="567" font-size="17" font-weight="500" fill="#102f36" text-anchor="start">event_id</text>
+<text x="801" y="599" font-size="15" font-weight="600" fill="#06765e" text-anchor="start">FK</text>
+<text x="867" y="599" font-size="17" font-weight="500" fill="#102f36" text-anchor="start">robot_id</text>
+<text x="801" y="631" font-size="15" font-weight="600" fill="#06765e" text-anchor="start"></text>
+<text x="867" y="631" font-size="17" font-weight="500" fill="#102f36" text-anchor="start">event_type · occurred_at</text>
+<path d="M354 298H382V197H410 M382 298V403H410 M382 197V106H758V197H786 M194 378V493 M382 403V570H786" fill="none" stroke="#06765e" stroke-width="2" stroke-dasharray="none"/>
+<path d="M730 400H786" fill="none" stroke="#2459aa" stroke-width="2" stroke-dasharray="none"/>
+<rect x="356" y="164" width="48" height="23" rx="0" fill="#f5f9fa" stroke="none" stroke-width="1.5"/>
+<text x="380" y="181" font-size="16" font-weight="600" fill="#102f36" text-anchor="middle">0..1</text>
+<rect x="731" y="164" width="48" height="23" rx="0" fill="#f5f9fa" stroke="none" stroke-width="1.5"/>
+<text x="755" y="181" font-size="16" font-weight="600" fill="#102f36" text-anchor="middle">0..N</text>
+<rect x="358" y="415" width="48" height="23" rx="0" fill="#f5f9fa" stroke="none" stroke-width="1.5"/>
+<text x="382" y="432" font-size="16" font-weight="600" fill="#102f36" text-anchor="middle">0..N</text>
+<rect x="734" y="369" width="48" height="23" rx="0" fill="#f5f9fa" stroke="none" stroke-width="1.5"/>
+<text x="758" y="386" font-size="16" font-weight="600" fill="#102f36" text-anchor="middle">0..N</text>
+<rect x="200" y="441" width="48" height="23" rx="0" fill="#f5f9fa" stroke="none" stroke-width="1.5"/>
+<text x="224" y="458" font-size="16" font-weight="600" fill="#102f36" text-anchor="middle">0..N</text>
+<rect x="730" y="541" width="48" height="23" rx="0" fill="#f5f9fa" stroke="none" stroke-width="1.5"/>
+<text x="754" y="558" font-size="16" font-weight="600" fill="#102f36" text-anchor="middle">0..N</text>
+<text x="410" y="615" font-size="16" font-weight="600" fill="#42606b" text-anchor="start">PK  기본 키     FK  외래 키     UQ  고유 제약</text>
+<text x="410" y="643" font-size="16" font-weight="600" fill="#42606b" text-anchor="start">0..N  한 건에 여러 기록을 연결할 수 있음</text>
+</svg>

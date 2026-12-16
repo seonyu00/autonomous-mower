@@ -1,0 +1,46 @@
+name: 관제 시스템 검증
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  dashboard:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - name: 이력 재생과 장비 상태 및 제어 API 테스트
+        run: >-
+          node node_modules/vitest/vitest.mjs run --configLoader native
+          src/features/history/missionReplay.test.ts
+          src/features/telemetry/components/TelemetryPanel.test.tsx
+          src/features/control/controlApi.test.ts
+      - run: npm run build
+      - name: 체험 페이지와 영상 포함 확인
+        run: test -s dist/demo/index.html && test -s dist/demo/field.mp4
+  server:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: 로봇 조회와 수신 상태 및 작업 구역 테스트 후 서버 패키징
+        working-directory: backend
+        run: >-
+          bash gradlew test --tests '*RobotServiceTest'
+          --tests '*TelemetryReceptionServiceTest' --tests '*WorkZoneServiceTest' bootJar

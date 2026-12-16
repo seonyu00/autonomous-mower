@@ -2,13 +2,21 @@
 
 # 자율주행 예초기 관제 시스템
 
+[관제 데모 열기](https://autonomous-mower.vercel.app/demo/index.html) · [포트폴리오 PDF](docs/mower-portfolio.pdf) · [설계와 데이터 흐름](#데이터와-명령-흐름) · [문제 해결 기록](#트러블슈팅)
+
 ## 프로젝트 소개
 
 **2026 충북대학교 소프트웨어학부 캡스톤디자인 · Autonomous Mower · 3인 팀**
 
-기존 HD-7000W 예초기는 작업자가 리모컨으로 매번 이동 방향과 회전 시점을 정해야 했습니다. 팀은 반복 조작을 줄이기 위해 지도에 작업 구역을 그리면 예초기가 왕복 경로를 계산하고 따라가도록 개발했습니다.
+리모컨으로 반복 조작하던 HD-7000W 예초기에 자율주행 기능을 더했습니다. 작업자가 지도에서 구역을 지정하면 예초기가 왕복 경로를 계산하고 따라갑니다.
 
-저는 **React 관제 화면부터 Spring Boot 서버, Jetson 장비 연동까지** 관제 소프트웨어 개발과 배포 환경 구축을 담당했습니다.
+저는 **관제 웹과 서버를 개발하고 Jetson에 연결했습니다.** 웹에서 보낸 명령으로 주행 모터가 움직이는 것을 확인했고, 현장 영상을 보면서 위치를 추적하고 작업 후 경로를 다시 볼 수 있게 했습니다.
+
+| 직접 해결한 문제 | 확인한 결과 | 검증 근거 |
+| --- | --- | --- |
+| GPS 좌표를 추가할 때 기존 경로까지 다시 저장 | 300개 입력 시 위치 행 삽입 300건, 삭제 0건 | [DB 트리거로 집계한 테스트](backend/src/test/java/com/autonomousmower/history/service/AutonomousRunIncrementalTest.java#L46-L74) |
+| 스트림 연결 후 첫 영상 수신 지연 | 배포 웹에서 수신 표시까지 3회 평균 3.444초 | [인코더 변경과 측정 조건](https://github.com/seonyu00/autonomous-mower/commit/8624947) |
+| 두 사용자의 편집이 서로 덮어쓰이는 문제 | 동시 수정·최초 생성 모두 한 요청만 저장 성공 | [PostgreSQL 동시성 테스트](backend/src/test/java/com/autonomousmower/workzone/repository/WorkZoneConcurrencyTest.java) |
 
 ![야간 주행 중 예초기의 GPS 이동 궤적과 현장 촬영 영상 비교](docs/showcase/field-run.gif)
 
@@ -18,11 +26,17 @@
 | :---: | :---: |
 | ![궤도형 HD-7000W 예초기](docs/showcase/mower.jpg) | ![네이버 지도 위에 녹색 다각형으로 지정한 작업 구역](docs/showcase/map.jpg) |
 
-관제자는 브라우저에서 예초기의 위치와 카메라 영상을 보며 주행 명령을 보내고, 작업 후에는 저장된 경로를 지도에서 다시 재생할 수 있습니다.
-
-> **실장비 시험** · 관제 웹에서 보낸 명령으로 실제 예초기의 주행 모터가 움직이는 것을 확인했습니다.
-
 [담당 업무](#담당-업무-및-기여도) · [주요 기능](#주요-기능) · [주행 원리](#주행-원리) · [시스템 구성](#시스템-구성) · [기술 스택](#기술-스택) · [핵심 코드](#핵심-코드) · [트러블슈팅](#트러블슈팅) · [현장 시험](#구현과-검증-범위) · [상세 문서](#상세-문서) · [로컬 실행](#로컬-개발-환경-실행)
+
+## 로그인 없이 관제 체험하기
+
+[체험 페이지](https://autonomous-mower.vercel.app/demo/index.html)를 열거나 저장소를 내려받아 [데모 폴더](frontend/public/demo/)의 `index.html`을 브라우저에서 엽니다. 같은 폴더에 `field.mp4`를 두면 현장 영상도 볼 수 있습니다.
+
+1. **로그 재생**에서 속도 그래프를 클릭합니다. 선택한 시점의 위치와 누적 이동 거리가 함께 바뀝니다.
+2. **기록 탐색**에서 이전·다음을 눌러 경로 버전이 바뀐 지점들을 비교합니다. 점선은 전체 이동 기록, 실선은 해당 시점까지의 궤적입니다.
+3. **가상 운전**에서 방향을 바꾸고 경계까지 전진해 보세요. **현장 녹화**는 별도로 촬영한 영상이며 지도와 시간이 동기화되어 있지 않습니다.
+
+첫 화면에는 Jetson의 한 세션에서 약 1초 간격과 경로 버전 변경 시점에 추린 **13분 55초 분량의 위치 표본 840개**를 사용했습니다. 출발점 기준 상대 좌표만 담았으며, 이동 거리와 속도는 표본에서 추정합니다. 가상 경로 두 개는 별도로 표시합니다. 데모는 운영 로그인, API, MQTT에 연결하지 않습니다.
 
 ## 담당 업무 및 기여도
 
@@ -102,6 +116,26 @@ RTK GPS와 IMU로 예초기의 위치와 진행 방향을 추정합니다.
 
 [구성도 크게 보기](docs/mower-architecture.svg) · [장비 없이 시험하는 Edge Mock](tools/edge-mock-client/)
 
+## 데이터와 명령 흐름
+
+<details>
+<summary>ERD · 작업 구역은 로봇별로 하나만 유지하고 주행 이력은 작업별로 저장합니다.</summary>
+
+![관제 데이터베이스의 주요 테이블과 관계](docs/mower-erd.svg)
+
+로봇별 작업 구역은 `robot_id` 고유 제약으로 보호합니다. 주행 위치는 작업 ID와 측정 시각으로 식별하고 저장 순번을 별도 관리합니다. [Flyway 마이그레이션](backend/src/main/resources/db/migration/)
+
+</details>
+
+<details>
+<summary>시퀀스 · 수동 주행 명령이 서버에서 장비까지 전달되는 과정을 살펴봅니다.</summary>
+
+![서버의 요청 검사와 명령 등록, MQTT 발행, 비동기 장비 응답](docs/mower-sequence.svg)
+
+[MQTT 발행기](backend/src/main/java/com/autonomousmower/mqtt/service/MqttCommandPublisher.java)는 별도 트랜잭션에서 명령 이력을 먼저 등록합니다. 장비가 바로 응답해도 [명령 처리 서비스](backend/src/main/java/com/autonomousmower/control/service/CommandExecutionService.java)가 같은 `commandId`로 이력을 찾을 수 있습니다.
+
+</details>
+
 ## 기술 스택
 
 **[관제 웹](frontend/)** · 지도, 제어 패널, 영상과 이력 재생
@@ -154,7 +188,9 @@ IDR 간격을 초당 프레임 수와 같게 설정해 약 1초마다 기준 프
 
 주행이 길어질수록 새 좌표를 저장할 때 기존 위치 행을 모두 삭제하고 다시 삽입하는 비용이 커졌습니다. JPA 컬렉션을 `Set`으로 바꾼 뒤에도 DB에서 같은 동작을 확인했습니다.
 
-작업별로 위치에 저장 순번을 부여해 새 좌표만 추가하고, 지도에 보여줄 경로는 측정 시각순으로 정렬했습니다. 격리한 PostgreSQL/PostGIS에서 GPS 300건을 입력해 **위치 행 삽입 300건, 삭제 0건**을 확인했습니다. [저장 방식 변경과 회귀 검사](https://github.com/seonyu00/autonomous-mower/commit/db68f30)
+위치를 저장할 순서와 지도에서 재생할 순서를 분리했습니다. [JPA 저장 순번](backend/src/main/java/com/autonomousmower/history/entity/AutonomousRun.java#L40)으로 기존 행을 유지하고, 늦게 도착한 좌표는 측정 시각순으로 재생합니다.
+
+최종 행 수만 세면 삭제 후 재삽입을 놓칩니다. 그래서 격리한 PostgreSQL/PostGIS에서 트리거로 각 행의 변경을 기록했습니다. GPS 300건을 입력해 **위치 행 삽입 300건, 삭제 0건**을 확인했고, 같은 시각과 좌표를 다른 신호 ID로 다시 보내도 삽입 건수가 늘지 않았습니다. [저장 방식 변경과 회귀 검사](https://github.com/seonyu00/autonomous-mower/commit/db68f30)
 
 ### 3. DB 중단 중 수신한 작업 기록을 복구하는 문제
 
@@ -194,6 +230,10 @@ PostgreSQL에서 두 트랜잭션으로 동일 버전 수정과 최초 생성을
 - 영상, 제어 및 장비 연결은 각 서비스와 네트워크 설정이 준비되어야 합니다. 웹 화면이 열리거나 백엔드 health가 정상이어도 전체 장비가 정상 동작한다는 뜻은 아닙니다.
 
 ## 상세 문서
+
+[로봇 조회 OpenAPI 명세](docs/robots.openapi.yaml)는 목록과 상세 조회 두 경로를 Swagger Editor에서 열어 볼 수 있는 발췌본입니다. 전체 계약은 아래 API 문서를 참고하세요.
+
+[GitHub Actions 검증](.github/workflows/verify.yml)은 푸시와 PR에서 웹과 서버의 주요 단위 테스트 및 빌드를 실행하도록 구성했습니다. 실제 브로커와 장비 연결은 포함하지 않습니다.
 
 - [프로젝트 인벤토리](docs/project-inventory.md) — 구성 요소별 구현 상태와 제한 사항
 - [요구사항 명세](SRS.md) — 시스템 요구사항과 안전 조건

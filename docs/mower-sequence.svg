@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1140" height="731" viewBox="0 0 1140 731" font-family="Arial, Malgun Gothic, sans-serif"><title>수동 주행 요청과 장비 응답</title>
+<rect x="1" y="1" width="1138" height="729" rx="12" fill="#f5f9fa" stroke="#ccdadc" stroke-width="1.5"/>
+<text x="34" y="43" font-size="17" font-weight="600" fill="#06765e" text-anchor="start">02    /    COMMAND SEQUENCE</text>
+<text x="34" y="85" font-size="31" font-weight="600" fill="#102f36" text-anchor="start">수동 주행 요청과 장비 응답</text>
+<text x="1104" y="81" font-size="17" font-weight="600" fill="#42606b" text-anchor="end">제어권 획득과 수동 준비를 마친 정상 요청 기준</text>
+<rect x="35" y="115" width="152" height="48" rx="9" fill="#102f36" stroke="#102f36" stroke-width="1.5"/>
+<text x="111" y="146" font-size="19" font-weight="600" fill="white" text-anchor="middle">관제 웹</text>
+<path d="M111 163V651" fill="none" stroke="#9db1ba" stroke-width="2" stroke-dasharray="5 5"/>
+<rect x="313" y="115" width="152" height="48" rx="9" fill="#102f36" stroke="#102f36" stroke-width="1.5"/>
+<text x="389" y="146" font-size="19" font-weight="600" fill="white" text-anchor="middle">Spring Boot</text>
+<path d="M389 163V651" fill="none" stroke="#9db1ba" stroke-width="2" stroke-dasharray="5 5"/>
+<rect x="574" y="115" width="152" height="48" rx="9" fill="#102f36" stroke="#102f36" stroke-width="1.5"/>
+<text x="650" y="146" font-size="19" font-weight="600" fill="white" text-anchor="middle">PostgreSQL</text>
+<path d="M650 163V651" fill="none" stroke="#9db1ba" stroke-width="2" stroke-dasharray="5 5"/>
+<rect x="777" y="115" width="152" height="48" rx="9" fill="#102f36" stroke="#102f36" stroke-width="1.5"/>
+<text x="853" y="146" font-size="19" font-weight="600" fill="white" text-anchor="middle">MQTT</text>
+<path d="M853 163V651" fill="none" stroke="#9db1ba" stroke-width="2" stroke-dasharray="5 5"/>
+<rect x="954" y="115" width="152" height="48" rx="9" fill="#102f36" stroke="#102f36" stroke-width="1.5"/>
+<text x="1030" y="146" font-size="19" font-weight="600" fill="white" text-anchor="middle">Jetson</text>
+<path d="M1030 163V651" fill="none" stroke="#9db1ba" stroke-width="2" stroke-dasharray="5 5"/>
+<path d="M111 212H389" fill="none" stroke="#2459aa" stroke-width="2" stroke-dasharray="none"/>
+<path d="M389 212l-10 -6v12Z" fill="#2459aa"/>
+<text x="250.0" y="201" font-size="17" font-weight="600" fill="#2459aa" text-anchor="middle">01   POST …/manual</text>
+<rect x="205" y="232" width="368" height="45" rx="12" fill="#e0f1eb" stroke="none" stroke-width="1.5"/>
+<text x="389" y="261" font-size="18" font-weight="600" fill="#06765e" text-anchor="middle">소유권 · 비상 상태 · 버전 · 입력 검사</text>
+<path d="M389 327H650" fill="none" stroke="#2459aa" stroke-width="2" stroke-dasharray="none"/>
+<path d="M650 327l-10 -6v12Z" fill="#2459aa"/>
+<text x="519.5" y="316" font-size="17" font-weight="600" fill="#2459aa" text-anchor="middle">02   명령 이력 우선 등록</text>
+<path d="M389 382H853" fill="none" stroke="#2459aa" stroke-width="2" stroke-dasharray="none"/>
+<path d="M853 382l-10 -6v12Z" fill="#2459aa"/>
+<text x="621.0" y="371" font-size="17" font-weight="600" fill="#2459aa" text-anchor="middle">03   commands/manual 발행 · QoS 0</text>
+<path d="M389 434H111" fill="none" stroke="#42606b" stroke-width="2" stroke-dasharray="6 4"/>
+<path d="M111 434l10 -6v12Z" fill="#42606b"/>
+<text x="250.0" y="423" font-size="17" font-weight="600" fill="#42606b" text-anchor="middle">04   accepted · commandId</text>
+<path d="M853 434H1030" fill="none" stroke="#2459aa" stroke-width="2" stroke-dasharray="none"/>
+<path d="M1030 434l-10 -6v12Z" fill="#2459aa"/>
+<text x="941.5" y="423" font-size="17" font-weight="600" fill="#2459aa" text-anchor="middle">명령 전달</text>
+<path d="M1030 502H853" fill="none" stroke="#06765e" stroke-width="2" stroke-dasharray="6 4"/>
+<path d="M853 502l10 -6v12Z" fill="#06765e"/>
+<text x="941.5" y="491" font-size="17" font-weight="600" fill="#06765e" text-anchor="middle">ACK · QoS 1</text>
+<path d="M853 559H389" fill="none" stroke="#06765e" stroke-width="2" stroke-dasharray="6 4"/>
+<path d="M389 559l10 -6v12Z" fill="#06765e"/>
+<text x="621.0" y="548" font-size="17" font-weight="600" fill="#06765e" text-anchor="middle">05   commands/ack · 같은 commandId</text>
+<path d="M389 620H650" fill="none" stroke="#06765e" stroke-width="2" stroke-dasharray="none"/>
+<path d="M650 620l-10 -6v12Z" fill="#06765e"/>
+<text x="519.5" y="609" font-size="17" font-weight="600" fill="#06765e" text-anchor="middle">06   처리 상태 갱신</text>
+<rect x="34" y="662" width="1072" height="46" rx="12" fill="#e0f1eb" stroke="none" stroke-width="1.5"/>
+<text x="570" y="691" font-size="17" font-weight="600" fill="#06765e" text-anchor="middle">HTTP 응답과 장비 처리는 독립적입니다. 서버 수락이나 ACK만으로 실제 바퀴의 움직임을 확인할 수 없습니다.</text>
+</svg>
