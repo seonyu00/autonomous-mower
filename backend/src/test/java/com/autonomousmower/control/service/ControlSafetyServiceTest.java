@@ -209,7 +209,7 @@ class ControlSafetyServiceTest {
         );
 
         assertThat(issued).isTrue();
-        verify(mqttCommandPublisher).publishStopCommand(any());
+        verify(mqttCommandPublisher).publishDeadmanStop(any());
         org.mockito.Mockito.verifyNoInteractions(realtimePublisher);
         assertThat(deadmanService.evaluateTimeout("MOWER-01", commandAt.plusSeconds(1), Duration.ofMillis(500))).isFalse();
     }

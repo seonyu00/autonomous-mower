@@ -9,12 +9,15 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 
 @Service
 public class DeadmanService {
 
+    private static final Logger log = LoggerFactory.getLogger(DeadmanService.class);
     private static final Duration DEFAULT_TIMEOUT = Duration.ofMillis(500);
 
     private final ControlStateStore controlStateStore;
@@ -41,7 +44,12 @@ public class DeadmanService {
     public void evaluateTimeouts() {
         Instant now = Instant.now();
         for (String robotId : trackedRobots) {
-            evaluateTimeout(robotId, now, DEFAULT_TIMEOUT);
+            try {
+                evaluateTimeout(robotId, now, DEFAULT_TIMEOUT);
+            } catch (RuntimeException failure) {
+                // 다음 검사에서 같은 입력이 여전히 만료된 경우에만 다시 시도한다.
+                log.error("데드맨 정지 처리 실패 robotId={} cause={}", robotId, failure.getClass().getSimpleName());
+            }
         }
     }
 
@@ -56,8 +64,7 @@ public class DeadmanService {
             if (!state.shouldIssueDeadmanStop(now, timeout)) {
                 return false;
             }
-            state.markDeadmanStopIssued(now);
-            mqttCommandPublisher.publishStopCommand(new MqttCommandPayload(
+            mqttCommandPublisher.publishDeadmanStop(new MqttCommandPayload(
                     UUID.randomUUID().toString(),
                     robotId,
                     "stop",
@@ -69,6 +76,7 @@ public class DeadmanService {
                     "stop",
                     Map.of("reason", "deadman-timeout", "speed", 0)
             ));
+            state.markDeadmanStopIssued(now);
             return true;
         }
     }

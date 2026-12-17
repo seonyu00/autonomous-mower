@@ -40,6 +40,17 @@ public class MqttCommandPublisher {
         publish(topicResolver.stopCommandOutbound(payload.robotId()), payload, MqttQoS.AT_LEAST_ONCE);
     }
 
+    public void publishDeadmanStop(MqttCommandPayload payload) {
+        send(topicResolver.stopCommandOutbound(payload.robotId()), payload, MqttQoS.AT_LEAST_ONCE);
+        try {
+            commandExecutionService.markSent(payload.commandId());
+        } catch (RuntimeException failure) {
+            // 전송 후 이력 기록 실패만으로 같은 타임아웃의 정지를 다시 보내지 않는다.
+            log.error("데드맨 정지 전송 이력 갱신 실패 robotId={} commandId={} cause={}",
+                    payload.robotId(), payload.commandId(), failure.getClass().getSimpleName());
+        }
+    }
+
     public void publishEmergencyStop(MqttCommandPayload payload) {
         publish(topicResolver.emergencyStopCommandOutbound(payload.robotId()), payload, MqttQoS.AT_LEAST_ONCE);
     }
@@ -53,6 +64,11 @@ public class MqttCommandPublisher {
     }
 
     private void publish(String topic, MqttCommandPayload payload, int qos) {
+        send(topic, payload, qos);
+        commandExecutionService.markSent(payload.commandId());
+    }
+
+    private void send(String topic, MqttCommandPayload payload, int qos) {
         // 별도 트랜잭션의 등록이 완료된 뒤에만 전송해 즉시 도착한 ACK도 조회할 수 있게 한다.
         commandExecutionService.register(payload);
         try {
@@ -73,6 +89,5 @@ public class MqttCommandPublisher {
             commandExecutionService.markPublishFailed(payload.commandId());
             throw exception;
         }
-        commandExecutionService.markSent(payload.commandId());
     }
 }

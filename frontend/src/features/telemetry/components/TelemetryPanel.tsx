@@ -59,7 +59,7 @@ export function TelemetryPanel({ compact = false }: TelemetryPanelProps) {
         : '오프라인';
   const positionAvailable = hasUsableTelemetryPosition(telemetry);
   const batteryText = telemetry.batteryLevel === null
-    ? dataSource === 'real' ? '70%' : '미수신'
+    ? '미수신'
     : `${telemetry.batteryLevel}%`;
   const speedLabel = dataSource === 'real' ? 'PWM 명령' : '속도';
   const speedText = dataSource === 'real'

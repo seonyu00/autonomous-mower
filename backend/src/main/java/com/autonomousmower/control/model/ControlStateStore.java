@@ -196,7 +196,7 @@ public class ControlStateStore {
         public synchronized boolean shouldIssueDeadmanStop(Instant now, Duration timeout) {
             return lastCommandAt != null
                     && !stopIssuedForTimeout
-                    && now.isAfter(lastCommandAt.plus(timeout));
+                    && !now.isBefore(lastCommandAt.plus(timeout));
         }
 
         public synchronized void markDeadmanStopIssued(Instant now) {

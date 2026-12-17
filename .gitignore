@@ -34,6 +34,8 @@ edge/jetson-video/config.yaml
 edge/jetson-video/mediamtx.yml
 
 # Local analysis and private notes
+.codex-attachments/
+.codex-remote-attachments/
 .understand-anything/
 .local-docs/
 AGENTS.md
