@@ -22,7 +22,8 @@ import org.springframework.test.context.DynamicPropertySource;
 
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
-@Import({AutonomousRunService.class, RunSignalPersistence.class, AutonomousRunDatabaseTest.Json.class})
+@Import({AutonomousRunService.class, RunSignalPersistence.class, AutonomousRunDatabaseTest.Json.class,
+        MowingAreaService.class, com.autonomousmower.workzone.service.GeoJsonPolygonMapper.class})
 @EnabledIfEnvironmentVariable(named = "RUN_TEST_JDBC_URL", matches = "jdbc:postgresql://127\\.0\\.0\\.1:[0-9]+/mower_run_test")
 class AutonomousRunDatabaseTest {
     @Autowired AutonomousRunService service;
@@ -102,6 +103,21 @@ class AutonomousRunDatabaseTest {
         boolean accepted=signalPersistence.persist(input,observedAt);
         em.flush(); em.clear();
         return accepted;
+    }
+
+    @Test void closedRunOverlapsDateRangeButDoesNotAppearAfterEnd() throws Exception {
+        var start = prepareSignals();
+        var id = UUID.randomUUID();
+        var end = start.plusSeconds(10);
+        persistAndReload(signal(id,"start",start),start);
+        persistAndReload(signal(id,"end",end),end);
+        assertThat(service.find("signal-test", start.plusSeconds(9), start.plusSeconds(12))).hasSize(1);
+        assertThat(service.find("signal-test", end, null)).hasSize(1);
+        assertThat(service.find("signal-test", null, start)).hasSize(1);
+        assertThat(service.find("signal-test", end.plusNanos(1), null)).isEmpty();
+        assertThat(service.find("signal-test", null, start.minusNanos(1))).isEmpty();
+        assertThat(service.find("signal-test", start.plusSeconds(11), start.plusSeconds(12))).isEmpty();
+        assertThat(service.find("signal-test", null, start.minusSeconds(1))).isEmpty();
     }
 
     @Test void incrementalGpsRetainsOrderGapsDuplicatesAndStateObservation() throws Exception {

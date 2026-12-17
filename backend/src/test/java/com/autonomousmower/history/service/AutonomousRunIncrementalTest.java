@@ -21,7 +21,7 @@ import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
-@DataJpaTest(properties="spring.jpa.show-sql=false")
+@DataJpaTest(showSql = false)
 @AutoConfigureTestDatabase(replace=AutoConfigureTestDatabase.Replace.NONE)
 @Import({AutonomousRunService.class, RunSignalPersistence.class, AutonomousRunDatabaseTest.Json.class,
         MowingAreaService.class, com.autonomousmower.workzone.service.GeoJsonPolygonMapper.class})
@@ -40,6 +40,43 @@ class AutonomousRunIncrementalTest {
     @Autowired JdbcTemplate jdbc;
     @MockBean RobotService robotService;
     @MockBean Clock clock;
+
+    @Test void concurrentPositionsKeepDistinctIndexesAndRejectConflictingNulls() throws Exception {
+        var id = UUID.randomUUID();
+        var start = Instant.parse("2026-11-07T00:00:00Z");
+        String robot = "concurrent-" + id;
+        robots.saveAndFlush(new Robot(robot, "test", LocalDateTime.now()));
+        when(clock.instant()).thenReturn(start.plusSeconds(10));
+        try (var workers = java.util.concurrent.Executors.newFixedThreadPool(4)) {
+            assertThat(persistence.persist(new RunSignal(UUID.randomUUID(), id, robot, "start", start, null, null), start)).isTrue();
+            var barrier = new java.util.concurrent.CyclicBarrier(4);
+            var repeatedId = UUID.randomUUID();
+            var futures = new java.util.ArrayList<java.util.concurrent.Future<Boolean>>();
+            for (int second : new int[]{3, 1, 2, 1}) {
+                futures.add(workers.submit(() -> {
+                    var at = start.plusSeconds(second);
+                    barrier.await(10, java.util.concurrent.TimeUnit.SECONDS);
+                    return persistence.persist(new RunSignal(second == 1 ? repeatedId : UUID.randomUUID(), id, robot, "gps", at,
+                            36.6, 127.4 + second * 0.000001), at);
+                }));
+            }
+            for (var future : futures) assertThat(future.get(20, java.util.concurrent.TimeUnit.SECONDS)).isTrue();
+            var at = start.plusSeconds(4);
+            for (int i = 0; i < 2; i++) {
+                assertThat(persistence.persist(new RunSignal(UUID.randomUUID(), id, robot, "gps", at, null, null), at)).isTrue();
+            }
+            assertThat(jdbc.queryForList("select position_index from autonomous_run_position where run_id=? order by position_index",
+                    Integer.class, id)).containsExactly(0, 1, 2, 3);
+            assertThat(jdbc.queryForObject("select version from autonomous_run where id=?", Long.class, id)).isEqualTo(4L);
+            assertThat(persistence.persist(new RunSignal(UUID.randomUUID(), id, robot, "gps", at, 0.0, 0.0), at)).isFalse();
+            assertThat(service.find(robot, null, null).getFirst().status()).isEqualTo("conflict");
+        } finally {
+            jdbc.update("delete from stored_run_signal where run_id=?", id);
+            jdbc.update("delete from autonomous_run_position where run_id=?", id);
+            jdbc.update("delete from autonomous_run where id=?", id);
+            robots.deleteById(robot);
+        }
+    }
 
     @Test void normalGpsOnlyInsertsNewPositionsAndRetainsReplaySemantics() throws Exception {
         jdbc.execute("CREATE TABLE position_probe (kind text NOT NULL)");

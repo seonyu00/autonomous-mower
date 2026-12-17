@@ -78,11 +78,13 @@ jobs:
           WORK_ZONE_TEST_DB_USER: postgres
           WORK_ZONE_TEST_DB_PASSWORD: ci-${{ github.run_id }}-${{ github.run_attempt }}
         run: |
-          bash gradlew test --tests '*AutonomousRunIncrementalTest' --tests '*WorkZoneConcurrencyTest' --tests '*CommandExecutionConcurrencyTest'
+          bash gradlew test --tests '*AutonomousRunIncrementalTest' --tests '*AutonomousRunDatabaseTest' \
+            --tests '*RunPositionMigrationTest' --tests '*WorkZoneConcurrencyTest' --tests '*CommandExecutionConcurrencyTest'
           python3 - <<'PY'
           import pathlib, xml.etree.ElementTree as ET
           reports = pathlib.Path('build/test-results/test')
-          for name in ('AutonomousRunIncrementalTest', 'WorkZoneConcurrencyTest', 'CommandExecutionConcurrencyTest'):
+          for name in ('AutonomousRunIncrementalTest', 'AutonomousRunDatabaseTest', 'RunPositionMigrationTest',
+                       'WorkZoneConcurrencyTest', 'CommandExecutionConcurrencyTest'):
               report, = reports.glob(f'TEST-*.{name}.xml')
               suite = ET.parse(report).getroot()
               if int(suite.attrib['skipped']) or not int(suite.attrib['tests']):

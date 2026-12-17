@@ -14,7 +14,7 @@
 
 | 직접 해결한 문제 | 확인한 결과 | 검증 근거 |
 | --- | --- | --- |
-| GPS 좌표를 추가할 때 기존 경로까지 다시 저장 | 300개 입력 시 위치 행 삽입 300건, 삭제 0건 | [DB 트리거로 집계한 테스트](backend/src/test/java/com/autonomousmower/history/service/AutonomousRunIncrementalTest.java#L46-L74) |
+| GPS 좌표를 추가할 때 기존 경로까지 다시 저장 | 300개 입력 시 위치 행 삽입 300건, 삭제 0건 | [DB 트리거로 집계한 테스트](backend/src/test/java/com/autonomousmower/history/service/AutonomousRunIncrementalTest.java#L81-L112) |
 | 스트림 연결 후 첫 영상 수신 지연 | 배포 웹에서 수신 표시까지 3회 평균 3.444초 | [인코더 변경과 측정 조건](https://github.com/seonyu00/autonomous-mower/commit/8624947) |
 | 두 사용자의 편집이 서로 덮어쓰이는 문제 | 동시 수정·최초 생성 모두 한 요청만 저장 성공 | [PostgreSQL 동시성 테스트](backend/src/test/java/com/autonomousmower/workzone/repository/WorkZoneConcurrencyTest.java) |
 
@@ -188,9 +188,11 @@ IDR 간격을 초당 프레임 수와 같게 설정해 약 1초마다 기준 프
 
 주행이 길어질수록 새 좌표를 저장할 때 기존 위치 행을 모두 삭제하고 다시 삽입하는 비용이 커졌습니다. JPA 컬렉션을 `Set`으로 바꾼 뒤에도 DB에서 같은 동작을 확인했습니다.
 
-위치를 저장할 순서와 지도에서 재생할 순서를 분리했습니다. [JPA 저장 순번](backend/src/main/java/com/autonomousmower/history/entity/AutonomousRun.java#L40)으로 기존 행을 유지하고, 늦게 도착한 좌표는 측정 시각순으로 재생합니다.
+위치를 저장할 순서와 지도에서 재생할 순서를 분리했습니다. [JPA 저장 순번](backend/src/main/java/com/autonomousmower/history/entity/AutonomousRun.java#L42)으로 기존 행을 유지하고, 늦게 도착한 좌표는 측정 시각순으로 재생합니다.
 
 최종 행 수만 세면 삭제 후 재삽입을 놓칩니다. 그래서 격리한 PostgreSQL/PostGIS에서 트리거로 각 행의 변경을 기록했습니다. GPS 300건을 입력해 **위치 행 삽입 300건, 삭제 0건**을 확인했고, 같은 시각과 좌표를 다른 신호 ID로 다시 보내도 삽입 건수가 늘지 않았습니다. [저장 방식 변경과 회귀 검사](https://github.com/seonyu00/autonomous-mower/commit/db68f30)
+
+**후속 성능 검증**에서 좌표 한 건을 추가할 때 기존 경로 전체를 읽는 비용도 확인했습니다. 현재는 진행 중인 작업의 행을 잠그고 인덱스로 다음 저장 순번을 찾습니다. 격리 DB에 합성 좌표 10만 건을 준비한 뒤 30회 측정한 **한 건 추가 저장 중앙값은 197.1ms에서 9.4ms**로 줄었습니다. 소규모 경로의 전체 조회는 일부 구간에서 더 느렸습니다. [측정 결과와 재현 방법](docs/development-log.md#2026-12-17-gps-저장과-기간-조회-성능-측정)
 
 ### 3. DB 중단 중 수신한 작업 기록을 복구하는 문제
 

@@ -19,7 +19,7 @@ class AutonomousRunServiceTest {
     final AutonomousRun run = new AutonomousRun(id, "test", start, start);
 
     AutonomousRunService service(long seconds) {
-        when(repo.findByRobotIdOrderByStartedAtDesc("test")).thenReturn(List.of(run));
+        when(repo.findOverlapping("test", null, null)).thenReturn(List.of(run));
         when(repo.findById(id)).thenReturn(Optional.of(run));
         when(robots.findById("test")).thenReturn(Optional.of(new Robot("test", "test", LocalDateTime.now())));
         return new AutonomousRunService(repo, robots, Clock.fixed(start.plusSeconds(seconds), ZoneOffset.UTC));
@@ -76,10 +76,8 @@ class AutonomousRunServiceTest {
         assertThatThrownBy(() -> s.observe("test", id, start, start, false))
                 .isInstanceOf(IllegalArgumentException.class);
     }
-    @Test void closedRunOverlapsDateRangeButDoesNotAppearAfterEnd() {
+    @Test void closedRunRejectsPositionAfterEnd() {
         run.observe(start.plusSeconds(10), start.plusSeconds(10), true);
-        assertThat(service(11).find("test", start.plusSeconds(9), start.plusSeconds(12))).hasSize(1);
-        assertThat(service(11).find("test", start.plusSeconds(11), start.plusSeconds(12))).isEmpty();
         assertThatThrownBy(() -> run.addPosition(new Sample(start.plusSeconds(11), 0.0, 0.0)))
                 .isInstanceOf(IllegalArgumentException.class);
     }

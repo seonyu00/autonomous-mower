@@ -15,6 +15,8 @@ import java.time.temporal.ChronoUnit;
 import java.util.UUID;
 import java.util.List;
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.Collection;
 import java.util.Objects;
 import java.util.Comparator;
 import com.autonomousmower.history.service.GpsDistanceCalculator.Sample;
@@ -71,17 +73,26 @@ public class AutonomousRun {
     }
 
     public void addPosition(Sample sample) {
-        sample = new Sample(sample.measuredAt().truncatedTo(ChronoUnit.MICROS), sample.latitude(), sample.longitude());
-        if (sample.measuredAt().isBefore(startedAt) || (endedAt != null && sample.measuredAt().isAfter(endedAt)))
-            throw new IllegalArgumentException("작업 범위 밖의 위치입니다.");
-        for (Position p : positions) {
-            if (p.measuredAt.equals(sample.measuredAt())) {
-                if (!Objects.equals(p.latitude, sample.latitude()) || !Objects.equals(p.longitude, sample.longitude()))
-                    throw new IllegalArgumentException("같은 측정 시각의 좌표가 다릅니다.");
-                return;
-            }
+        addPositions(List.of(sample));
+    }
+
+    // 종료·지연 시작 시 원본 전체를 대조하되 좌표마다 경로를 처음부터 읽지 않는다.
+    public void addPositions(Collection<Sample> samples) {
+        if (samples.isEmpty()) return;
+        var byTime = new HashMap<Instant, Position>();
+        for (Position p : positions) byTime.put(p.measuredAt, p);
+        for (Sample sample : samples) {
+            Instant at = sample.measuredAt().truncatedTo(ChronoUnit.MICROS);
+            if (at.isBefore(startedAt) || (endedAt != null && at.isAfter(endedAt)))
+                throw new IllegalArgumentException("작업 범위 밖의 위치입니다.");
+            Position prior = byTime.get(at);
+            if (prior == null) {
+                var position = new Position(new Sample(at, sample.latitude(), sample.longitude()));
+                positions.add(position);
+                byTime.put(at, position);
+            } else if (!Objects.equals(prior.latitude, sample.latitude()) || !Objects.equals(prior.longitude, sample.longitude()))
+                throw new IllegalArgumentException("같은 측정 시각의 좌표가 다릅니다.");
         }
-        positions.add(new Position(sample));
     }
 
     public boolean positionConflicts(Sample sample) {

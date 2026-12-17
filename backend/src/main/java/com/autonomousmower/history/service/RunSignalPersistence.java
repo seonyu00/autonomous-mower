@@ -1,6 +1,10 @@
 package com.autonomousmower.history.service;
 
 import com.autonomousmower.history.dto.RunSignal;
+import com.autonomousmower.history.entity.AutonomousRun;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.LockModeType;
+import jakarta.persistence.PersistenceContext;
 import com.autonomousmower.history.entity.StoredRunSignal;
 import com.autonomousmower.history.repository.StoredRunSignalRepository;
 import com.autonomousmower.history.repository.AutonomousRunRepository;
@@ -13,6 +17,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class RunSignalPersistence {
+    @PersistenceContext
+    private EntityManager em;
     private final StoredRunSignalRepository signals;
     private final AutonomousRunRepository runs;
     private final AutonomousRunService service;
@@ -26,6 +32,8 @@ public class RunSignalPersistence {
     @Transactional
     public boolean persist(RunSignal input, Instant observedAt) throws java.io.IOException {
         if (robots.findById(input.robotId()).filter(r -> r.isEnabled()).isEmpty()) return false;
+        // 같은 작업의 신호 중복 확인, 순번 배정, 종료 처리를 직렬화한다.
+        var active = em.find(AutonomousRun.class, input.runId(), LockModeType.PESSIMISTIC_WRITE);
         var existing=signals.findById(input.id());
         if (existing.isPresent()) {
             if (!mapper.readValue(existing.get().getPayload(), RunSignal.class).equals(input)) {
@@ -35,21 +43,16 @@ public class RunSignalPersistence {
         }
         var stored=signals.save(new StoredRunSignal(input.id(), input.runId(), input.robotId(), observedAt,
                 mapper.writeValueAsString(input)));
-        var current = runs.findById(input.runId());
-        if (current.isPresent() && current.get().getEndedAt() == null
+        if (active != null && active.getEndedAt() == null
                 && (input.kind().equals("gps") || input.kind().equals("state"))) {
-            var active = current.get();
             if (!active.getRobotId().equals(input.robotId()) || input.signalAt().isBefore(active.getStartedAt())
-                    || signals.existsByRunIdAndConflictTrue(input.runId())
-                    || signals.existsByRunIdAndRobotIdNot(input.runId(), input.robotId())
+                    || signals.hasConflictOrDifferentRobot(input.runId(), input.robotId())
                     || (input.kind().equals("state") && input.signalAt().isAfter(observedAt))) {
                 stored.markConflict(); return false;
             }
             // 정상 수신은 기존 원본 전체를 다시 읽지 않고 새 입력만 반영한다.
             if (input.kind().equals("gps")) {
-                var sample = new GpsDistanceCalculator.Sample(input.signalAt(), input.latitude(), input.longitude());
-                if (active.positionConflicts(sample)) { stored.markConflict(); return false; }
-                active.addPosition(sample);
+                if (!appendGps(active, input)) { stored.markConflict(); return false; }
             } else active.observe(input.signalAt(), observedAt, false);
             return true;
         }
@@ -71,27 +74,42 @@ public class RunSignalPersistence {
         Instant start=starts.getFirst().signalAt();
         var ends=values.stream().filter(s -> s.kind().equals("end")).toList();
         Instant end=ends.isEmpty()?null:ends.getFirst().signalAt();
-        var run=runs.findById(input.runId());
         if (starts.stream().anyMatch(s -> !s.signalAt().equals(start))
                 || ends.stream().anyMatch(s -> !s.signalAt().equals(end))
                 || values.stream().anyMatch(s -> s.signalAt().isBefore(start)
                     || (end!=null && s.signalAt().isAfter(end)))
-                || run.filter(r -> !r.getRobotId().equals(input.robotId()) || !r.getStartedAt().equals(start)).isPresent()) {
+                || (active != null && (!active.getRobotId().equals(input.robotId()) || !active.getStartedAt().equals(start)))) {
             stored.markConflict(); return false;
         }
-        Map<Instant, RunSignal> positions=new HashMap<>();
+        Map<Instant, GpsDistanceCalculator.Sample> positions=new HashMap<>();
         for (var s:values) if (s.kind().equals("gps")) {
-            var prior=positions.putIfAbsent(s.signalAt(),s);
-            if (prior!=null && (!Objects.equals(prior.latitude(),s.latitude()) || !Objects.equals(prior.longitude(),s.longitude()))) {
+            var sample = new GpsDistanceCalculator.Sample(s.signalAt(), s.latitude(), s.longitude());
+            var prior=positions.putIfAbsent(s.signalAt(),sample);
+            if (prior!=null && !prior.equals(sample)) {
                 stored.markConflict(); return false;
             }
         }
         service.start(input.robotId(),input.runId(),start,observed.get(starts.getFirst().id()));
-        for (var s:positions.values()) service.addPosition(input.robotId(),input.runId(),
-                new GpsDistanceCalculator.Sample(s.signalAt(),s.latitude(),s.longitude()));
+        if (!positions.isEmpty()) runs.findById(input.runId()).orElseThrow().addPositions(positions.values());
         // 원래 관측 순서를 보존하고 재처리 시각으로 30초 판정을 연장하지 않는다.
         for (var s:values) if (s.kind().equals("state") || s.kind().equals("end"))
             service.observe(input.robotId(),input.runId(),s.signalAt(),observed.get(s.id()),s.kind().equals("end"));
+        return true;
+    }
+
+    private boolean appendGps(AutonomousRun run, RunSignal input) {
+        // 같은 트랜잭션에서 이미 읽은 컬렉션은 JPA가 관리하는 상태와 일치시킨다.
+        if (em.getEntityManagerFactory().getPersistenceUnitUtil().isLoaded(run, "positions")) {
+            var sample = new GpsDistanceCalculator.Sample(input.signalAt(), input.latitude(), input.longitude());
+            if (run.positionConflicts(sample)) return false;
+            run.addPosition(sample);
+            return true;
+        }
+        if (runs.appendPosition(input.runId(), input.signalAt(), input.latitude(), input.longitude()) == 0) {
+            return runs.matchesPosition(input.runId(), input.signalAt(), input.latitude(), input.longitude());
+        }
+        // 직접 삽입도 이전 버전의 경로가 새 좌표를 덮어쓰지 못하도록 버전을 올린다.
+        em.lock(run, LockModeType.PESSIMISTIC_FORCE_INCREMENT);
         return true;
     }
 }

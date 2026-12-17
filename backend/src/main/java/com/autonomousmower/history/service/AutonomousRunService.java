@@ -81,16 +81,17 @@ public class AutonomousRunService {
     public List<RunHistoryResponse> find(String robotId, Instant from, Instant to) {
         getRobot(robotId);
         if (from != null && to != null && from.isAfter(to)) throw new IllegalArgumentException("조회 기간이 역전됐습니다.");
-        List<RunHistoryResponse> result = new ArrayList<>(runs.findByRobotIdOrderByStartedAtDesc(robotId).stream()
-                .filter(r -> to == null || !r.getStartedAt().isAfter(to))
-                .filter(r -> from == null || r.getEndedAt() == null || !r.getEndedAt().isBefore(from))
+        // DB의 마이크로초 정밀도에서 JDBC 반올림으로 구간 밖의 작업이 포함되지 않게 한다.
+        Instant lower = from == null ? null : from.plusNanos(999).truncatedTo(java.time.temporal.ChronoUnit.MICROS);
+        Instant upper = to == null ? null : to.truncatedTo(java.time.temporal.ChronoUnit.MICROS);
+        List<RunHistoryResponse> result = new ArrayList<>(runs.findOverlapping(robotId, lower, upper).stream()
                 .map(this::response).toList());
         if (storedSignals != null) appendPending(result, robotId, from, to);
         return result;
     }
 
     private void appendPending(List<RunHistoryResponse> result, String robotId, Instant from, Instant to) {
-        var grouped = storedSignals.findByRobotIdOrderByObservedAtAsc(robotId).stream()
+        var grouped = storedSignals.findPendingOrConflicting(robotId).stream()
                 .collect(java.util.stream.Collectors.groupingBy(com.autonomousmower.history.entity.StoredRunSignal::getRunId));
         for (var item : grouped.entrySet()) {
             var records = item.getValue();
