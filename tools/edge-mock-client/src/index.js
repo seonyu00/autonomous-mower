@@ -2,7 +2,7 @@ const mqtt = require("mqtt");
 const { mqttTlsOptions } = require("./mqtt-tls.cjs");
 
 const config = {
-  brokerUrl: env("MQTT_BROKER_URL", "mqtt://localhost:1883"),
+  brokerUrl: env("MQTT_BROKER_URL", "mqtt://127.0.0.1:1883"),
   username: env("MQTT_USERNAME", ""),
   password: env("MQTT_PASSWORD", ""),
   robotId: env("ROBOT_ID", "MOWER-01"),

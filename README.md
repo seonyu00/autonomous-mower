@@ -233,7 +233,7 @@ PostgreSQL에서 두 트랜잭션으로 동일 버전 수정과 최초 생성을
 
 [로봇 조회 OpenAPI 명세](docs/robots.openapi.yaml)는 목록과 상세 조회 두 경로를 Swagger Editor에서 열어 볼 수 있는 발췌본입니다. 전체 계약은 아래 API 문서를 참고하세요.
 
-[GitHub Actions 검증](.github/workflows/verify.yml)은 푸시와 PR에서 웹과 서버의 주요 단위 테스트 및 빌드를 실행하도록 구성했습니다. 실제 브로커와 장비 연결은 포함하지 않습니다.
+[GitHub Actions 검증](.github/workflows/verify.yml)은 푸시와 PR에서 웹 전체 테스트와 빌드, 서버 테스트와 패키징, Edge Mock 테스트를 실행합니다. 별도 PostGIS에서 GPS 증분 저장·작업 구역 충돌·명령 동시성을 검사하고 개발용 Mosquitto에서 인증 성공과 익명·오인증 거부를 확인합니다. 서버의 다른 조건부 통합 시험은 전용 환경이 없으면 건너뜁니다. 실제 장비에는 연결하지 않습니다.
 
 - [프로젝트 인벤토리](docs/project-inventory.md) — 구성 요소별 구현 상태와 제한 사항
 - [요구사항 명세](SRS.md) — 시스템 요구사항과 안전 조건
@@ -245,7 +245,7 @@ PostgreSQL에서 두 트랜잭션으로 동일 버전 수정과 최초 생성을
 
 인프라는 Docker Compose로 띄우고, Spring Boot 백엔드, React 프론트엔드, Edge Mock은 각각 로컬 프로세스로 실행합니다. 문서의 `<...>` 값은 실제 로컬 환경값으로 교체해야 하는 placeholder입니다.
 
-PC 시연용 보안 설정을 적용한 환경은 아래 [PC 시연 환경 재실행](#pc-시연-환경-재실행)을 따른다. `docker compose up`만 실행하는 기존 절차는 평문·익명 접속을 사용하는 로컬 개발용이다.
+PC 시연용 보안 설정을 적용한 환경은 아래 [PC 시연 환경 재실행](#pc-시연-환경-재실행)을 따른다. `docker compose up`만 실행하는 기존 절차는 인증이 필요한 로컬 개발용이다. 평문 MQTT는 호스트 내부 시험에만 사용하고 장비 연결에는 TLS와 별도 계정을 사용한다.
 
 <details>
 <summary><strong>개발 환경 준비와 실행 순서 펼치기</strong> · 인프라 → 서버 → Edge Mock → 웹</summary>
@@ -255,11 +255,16 @@ PC 시연용 보안 설정을 적용한 환경은 아래 [PC 시연 환경 재�
 - Docker Desktop
 - Java 21
 - Node.js 20+
-- PowerShell
+- PowerShell 7.1 이상 (비밀번호 입력에 `-MaskInput` 사용)
 
 ## 환경 파일
 
-로컬 설정을 따로 관리하려면 `.env.example`을 `.env`로 복사해서 사용하면 됩니다.
+기존 `.env`가 없을 때만 `.env.example`을 `.env`로 복사합니다. 아래 값은 저장소에 올리지 않습니다.
+
+- `POSTGRES_PASSWORD`는 필수입니다. 기존 DB 볼륨이 있으면 현재 DB 비밀번호를 사용합니다. 이 값만 바꿔도 기존 DB 비밀번호가 변경되지는 않습니다. 백엔드의 `SPRING_DATASOURCE_PASSWORD`에도 같은 값을 입력합니다.
+- `MQTT_USERNAME`은 기본 예시 `mower-local`을 사용하거나 영문·숫자·점·밑줄·하이픈으로 설정합니다. `MQTT_PASSWORD`에는 DB와 다른 임의의 한 줄 비밀번호를 설정합니다. 개발 브로커는 두 값이 없으면 시작하지 않습니다. 백엔드와 Edge Mock에도 같은 계정을 입력합니다.
+- `JWT_SECRET`은 별도로 생성한 32바이트 이상의 난수로 설정합니다. 예를 들어 비밀번호 관리자로 64자리 임의의 16진수 문자열을 생성해 보관합니다.
+- Compose가 읽는 `.env`는 새 PowerShell의 환경변수로 자동 전달되지 않습니다. 아래 예시는 백엔드와 Edge Mock을 실행할 때 각각 입력받습니다. 영상 서버가 다른 장비에 있으면 백엔드 실행 전에 `VIDEO_WHEP_BASE_URL`을 지정합니다. 기본 주소는 `http://127.0.0.1:8889`입니다.
 
 기본 통합 테스트용 로봇:
 
@@ -283,7 +288,7 @@ docker compose logs -f mosquitto
 docker compose logs -f postgres
 ```
 
-Mosquitto는 `localhost:1883`에서 동작합니다. 백엔드는 기본적으로 `tcp://localhost:1883`에 연결하고, Node MQTT 클라이언트는 `mqtt://localhost:1883`을 사용합니다.
+Mosquitto는 `127.0.0.1:1883`에서 동작합니다. 백엔드는 기본적으로 `tcp://127.0.0.1:1883`에 연결하고, Node MQTT 클라이언트는 `mqtt://127.0.0.1:1883`을 사용합니다.
 
 ## 2. 백엔드 실행
 
@@ -295,10 +300,12 @@ cd backend
 $env:SERVER_PORT="8080"
 $env:SPRING_DATASOURCE_URL="jdbc:postgresql://localhost:5432/mower"
 $env:SPRING_DATASOURCE_USERNAME="<DB_USERNAME>"
-$env:SPRING_DATASOURCE_PASSWORD="<DB_PASSWORD>"
-$env:JWT_SECRET="<JWT_SECRET>"
+$env:SPRING_DATASOURCE_PASSWORD=Read-Host "DB 비밀번호" -MaskInput
+$env:JWT_SECRET=Read-Host "JWT 서명키" -MaskInput
 $env:MQTT_ENABLED="true"
-$env:MQTT_BROKER_URL="tcp://localhost:1883"
+$env:MQTT_BROKER_URL="tcp://127.0.0.1:1883"
+$env:MQTT_USERNAME="mower-local"
+$env:MQTT_PASSWORD=Read-Host "개발용 MQTT 비밀번호" -MaskInput
 
 .\gradlew.bat bootRun
 ```
@@ -319,7 +326,9 @@ MQTT 명령 publish 로그는 `MqttCommandPublisher`에서 확인할 수 있습�
 cd tools\edge-mock-client
 
 npm install
-$env:MQTT_BROKER_URL="mqtt://localhost:1883"
+$env:MQTT_BROKER_URL="mqtt://127.0.0.1:1883"
+$env:MQTT_USERNAME="mower-local"
+$env:MQTT_PASSWORD=Read-Host "개발용 MQTT 비밀번호" -MaskInput
 $env:ROBOT_ID="<ROBOT_ID>"
 npm start
 ```
@@ -399,7 +408,7 @@ Compose의 PostgreSQL 호스트 포트는 `127.0.0.1`에 바인딩한다. 백엔
 <details>
 <summary>테스트 브로커 구성과 검증 절차 펼치기</summary>
 
-`docker-compose.mqtt-security.yml`은 기존 개발 Compose와 별도 프로젝트로 동작한다. 호스트의 `127.0.0.1:18886`에서만 TLS를 받고 익명 접속을 거부한다. 기존 `1883` 브로커·DB·실제 로봇에는 연결하지 않는다. 이 구성은 테스트 전용이며 기존 개발 브로커의 익명 접속 설정을 바꾸지 않는다. 기존 개발 구성을 그대로 외부에 공개하면 안 된다.
+`docker-compose.mqtt-security.yml`은 기존 개발 Compose와 별도 프로젝트로 동작한다. 호스트의 `127.0.0.1:18886`에서만 TLS를 받고 익명 접속을 거부한다. 기존 `1883` 브로커·DB·실제 로봇에는 연결하지 않는다. 이 구성은 테스트 전용이며 로컬 개발 브로커와 별도의 인증서와 계정을 사용한다. 기존 개발 구성을 그대로 외부에 공개하면 안 된다.
 
 PowerShell 7, Docker Desktop, Java 21, OpenSSL과 Node·Python 의존성이 필요하다. 저장소 루트에서 다음과 같이 준비한다. OpenSSL 위치가 다르면 `prepare.ps1 -OpenSslPath '<OPENSSL_PATH>'`로 지정한다.
 
@@ -468,6 +477,8 @@ Remove-Item Env:MQTT_SECURITY_CONFIG, Env:MQTT_SECURITY_DIR, Env:MQTT_SECURITY_C
 <summary>PC 서비스와 Jetson 연결 절차 펼치기</summary>
 
 3-B-2의 PC 적용은 기존 PostgreSQL 볼륨을 유지하고 DB·API·MQTT를 PC 내부에만 연다. 기존 개발 설정에 `docker-compose.pc-demo.yml`을 함께 적용하며, 포트 목록을 `!override`로 교체하므로 Compose 2.24.4 이상이 필요하다.
+
+Compose 실행 전에 기존 DB 계정과 일치하는 `POSTGRES_PASSWORD`를 설정한다. PC 시연 브로커는 개발용 MQTT 계정을 상속하지 않고 별도의 TLS 인증서와 계정 파일을 사용한다.
 
 | 서비스 | PC 접속 주소 | 적용 범위 |
 |---|---|---|

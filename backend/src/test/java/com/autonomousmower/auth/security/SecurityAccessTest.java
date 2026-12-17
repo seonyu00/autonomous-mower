@@ -32,6 +32,7 @@ import org.springframework.web.bind.annotation.RestController;
         RestAccessDeniedHandler.class,
         SecurityAccessTest.ProtectedController.class
 })
+@MockBean(com.autonomousmower.auth.service.EdgeWorkZoneTokenService.class)
 class SecurityAccessTest {
 
     @Autowired

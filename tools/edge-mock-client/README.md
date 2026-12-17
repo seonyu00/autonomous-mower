@@ -42,26 +42,22 @@ npm run verify:control
 
 ## 로컬 Broker
 
-Docker로 Mosquitto를 바로 띄울 수 있습니다.
-
-```powershell
-docker run --rm -it -p 1883:1883 eclipse-mosquitto:2 mosquitto -c /mosquitto-no-auth.conf
-```
-
-이미 `mqtt://localhost:1883`에서 접근 가능한 Mosquitto broker가 있다면 그대로 사용하면 됩니다.
+[저장소 환경 파일 안내](../../README.md#환경-파일)에 따라 개발용 계정을 준비하고 저장소 루트에서 `docker compose up -d mosquitto`를 실행한다. 개발 브로커는 로컬 접속만 허용하며 익명 접속을 거부한다. 위의 `verify:control`은 별도 격리 환경에서만 실행한다.
 
 ## 설치 및 실행
 
 ```powershell
 cd tools\edge-mock-client
 npm install
+$env:MQTT_USERNAME="mower-local"
+$env:MQTT_PASSWORD=Read-Host "개발용 MQTT 비밀번호" -MaskInput
 npm start
 ```
 
 기본값:
 
 ```text
-MQTT_BROKER_URL=mqtt://localhost:1883
+MQTT_BROKER_URL=mqtt://127.0.0.1:1883
 ROBOT_ID=MOWER-01
 MQTT_CLIENT_ID=edge-mock-{ROBOT_ID}-{processId}
 TELEMETRY_INTERVAL_MS=1000
@@ -72,16 +68,8 @@ EVENT_INTERVAL_MS=15000
 값을 바꿔 실행하는 예:
 
 ```powershell
-$env:MQTT_BROKER_URL="mqtt://localhost:1883"
+$env:MQTT_BROKER_URL="mqtt://127.0.0.1:1883"
 $env:ROBOT_ID="MOWER-02"
-npm start
-```
-
-username/password가 필요한 broker라면 다음처럼 지정합니다.
-
-```powershell
-$env:MQTT_USERNAME="mower"
-$env:MQTT_PASSWORD="mower"
 npm start
 ```
 

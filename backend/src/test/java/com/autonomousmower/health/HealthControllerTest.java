@@ -15,6 +15,7 @@ import org.springframework.test.web.servlet.MockMvc;
 
 @WebMvcTest(HealthController.class)
 @AutoConfigureMockMvc(addFilters = false)
+@MockBean(com.autonomousmower.auth.service.EdgeWorkZoneTokenService.class)
 class HealthControllerTest {
 
     @Autowired

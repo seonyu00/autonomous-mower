@@ -21,6 +21,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @WebMvcTest(CppPreviewController.class)
 @Import({SecurityConfig.class, JwtAuthenticationFilter.class, RestAuthenticationEntryPoint.class, RestAccessDeniedHandler.class})
+@MockBean(com.autonomousmower.auth.service.EdgeWorkZoneTokenService.class)
 class CppPreviewControllerTest {
     @Autowired MockMvc mvc;
     @MockBean CppPreviewService service;

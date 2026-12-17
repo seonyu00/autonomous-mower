@@ -42,6 +42,7 @@ import org.springframework.web.socket.messaging.WebSocketStompClient;
         "app.security.allowed-origins=https://mower-demo.example,http://localhost:5173,http://127.0.0.1:5173"
 })
 @ActiveProfiles("web-origin-test")
+@MockBean(com.autonomousmower.auth.service.EdgeWorkZoneTokenService.class)
 class WebSocketOriginTest {
 
     @LocalServerPort

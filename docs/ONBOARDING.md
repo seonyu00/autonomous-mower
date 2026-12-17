@@ -294,7 +294,7 @@ Controller -> Control Service -> MqttCommandPublisher -> MQTT Broker
 
 ### 1단계: PostgreSQL과 Mosquitto
 
-저장소 루트에서 실행한다.
+[환경 파일 준비](../README.md#환경-파일)에 따라 DB와 개발용 MQTT 계정, 별도의 JWT 서명키를 준비한다. 아래 예시는 PowerShell 7.1 이상에서 사용한다. 개발 브로커는 호스트 내부에서만 접속하고 실제 장비에는 TLS 구성을 사용한다. 저장소 루트에서 실행한다.
 
 ```powershell
 docker compose up -d postgres mosquitto
@@ -311,10 +311,12 @@ cd backend
 $env:SERVER_PORT="8080"
 $env:SPRING_DATASOURCE_URL="jdbc:postgresql://localhost:5432/mower"
 $env:SPRING_DATASOURCE_USERNAME="<DB_USERNAME>"
-$env:SPRING_DATASOURCE_PASSWORD="<DB_PASSWORD>"
-$env:JWT_SECRET="<JWT_SECRET>"
+$env:SPRING_DATASOURCE_PASSWORD=Read-Host "DB 비밀번호" -MaskInput
+$env:JWT_SECRET=Read-Host "JWT 서명키" -MaskInput
 $env:MQTT_ENABLED="true"
-$env:MQTT_BROKER_URL="tcp://localhost:1883"
+$env:MQTT_BROKER_URL="tcp://127.0.0.1:1883"
+$env:MQTT_USERNAME="mower-local"
+$env:MQTT_PASSWORD=Read-Host "개발용 MQTT 비밀번호" -MaskInput
 
 .\gradlew.bat bootRun
 ```
@@ -335,7 +337,9 @@ Invoke-RestMethod http://localhost:8080/actuator/health
 cd tools\edge-mock-client
 npm install
 
-$env:MQTT_BROKER_URL="mqtt://localhost:1883"
+$env:MQTT_BROKER_URL="mqtt://127.0.0.1:1883"
+$env:MQTT_USERNAME="mower-local"
+$env:MQTT_PASSWORD=Read-Host "개발용 MQTT 비밀번호" -MaskInput
 $env:ROBOT_ID="<ROBOT_ID>"
 npm start
 ```

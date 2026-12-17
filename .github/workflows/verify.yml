@@ -19,12 +19,8 @@ jobs:
           cache: npm
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci
-      - name: 이력 재생과 장비 상태 및 제어 API 테스트
-        run: >-
-          node node_modules/vitest/vitest.mjs run --configLoader native
-          src/features/history/missionReplay.test.ts
-          src/features/telemetry/components/TelemetryPanel.test.tsx
-          src/features/control/controlApi.test.ts
+      - name: 관제 웹 전체 테스트
+        run: node node_modules/vitest/vitest.mjs run --configLoader native --maxWorkers=3
       - run: npm run build
       - name: 체험 페이지와 영상 포함 확인
         run: test -s dist/demo/index.html && test -s dist/demo/field.mp4
@@ -39,8 +35,96 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
-      - name: 로봇 조회와 수신 상태 및 작업 구역 테스트 후 서버 패키징
+      - name: 외부 장비 없이 서버 테스트 및 패키징
         working-directory: backend
-        run: >-
-          bash gradlew test --tests '*RobotServiceTest'
-          --tests '*TelemetryReceptionServiceTest' --tests '*WorkZoneServiceTest' bootJar
+        run: |
+          export JWT_SECRET="$(openssl rand -hex 32)"
+          export SPRING_DATASOURCE_PASSWORD="$(openssl rand -hex 24)"
+          bash gradlew test bootJar
+
+  database:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgis/postgis:16-3.4
+        env:
+          POSTGRES_PASSWORD: ci-${{ github.run_id }}-${{ github.run_attempt }}
+          POSTGRES_DB: mower_run_test
+        ports:
+          - 127.0.0.1:55432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d mower_run_test"
+          --health-interval 5s --health-timeout 5s --health-retries 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: 격리된 작업 구역 DB 준비
+        run: |
+          docker exec "${{ job.services.postgres.id }}" createdb -U postgres mower_workzone_test
+          docker exec "${{ job.services.postgres.id }}" psql -U postgres -d mower_workzone_test -v ON_ERROR_STOP=1 -c 'CREATE EXTENSION IF NOT EXISTS postgis'
+      - name: GPS 증분 저장과 작업 구역 및 명령 동시성 검증
+        working-directory: backend
+        env:
+          RUN_TEST_JDBC_URL: jdbc:postgresql://127.0.0.1:55432/mower_run_test
+          RUN_TEST_USER: postgres
+          RUN_TEST_PASSWORD: ci-${{ github.run_id }}-${{ github.run_attempt }}
+          WORK_ZONE_TEST_JDBC_URL: jdbc:postgresql://127.0.0.1:55432/mower_workzone_test
+          WORK_ZONE_TEST_DB_USER: postgres
+          WORK_ZONE_TEST_DB_PASSWORD: ci-${{ github.run_id }}-${{ github.run_attempt }}
+        run: |
+          bash gradlew test --tests '*AutonomousRunIncrementalTest' --tests '*WorkZoneConcurrencyTest' --tests '*CommandExecutionConcurrencyTest'
+          python3 - <<'PY'
+          import pathlib, xml.etree.ElementTree as ET
+          reports = pathlib.Path('build/test-results/test')
+          for name in ('AutonomousRunIncrementalTest', 'WorkZoneConcurrencyTest', 'CommandExecutionConcurrencyTest'):
+              report, = reports.glob(f'TEST-*.{name}.xml')
+              suite = ET.parse(report).getroot()
+              if int(suite.attrib['skipped']) or not int(suite.attrib['tests']):
+                  raise SystemExit(f'{name} 실행 누락')
+          PY
+
+  broker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: tools/edge-mock-client/package-lock.json
+      - name: Edge Mock TLS 설정과 입력 검증
+        working-directory: tools/edge-mock-client
+        run: npm ci && npm test
+      - name: 로컬 브로커 인증과 포트 제한 검증
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y mosquitto-clients
+          export POSTGRES_PASSWORD="$(openssl rand -hex 24)"
+          export MQTT_USERNAME=ci MQTT_PASSWORD="$(openssl rand -hex 24)"
+          trap 'docker compose down -v' EXIT
+          docker compose up -d mosquitto
+          test "$(docker compose port mosquitto 1883)" = "127.0.0.1:1883"
+          check() { timeout 5 mosquitto_pub -h 127.0.0.1 -V mqttv311 -t ci/check -m ok -q 1 "$@"; }
+          denied() {
+            local result=0
+            check "$@" || result=$?
+            # MQTT 3.1.1의 권한 거부만 인정한다. 연결 단절과 시간 초과는 실패다.
+            test "$result" -eq 5
+          }
+          for i in {1..15}; do
+            if check -u "$MQTT_USERNAME" -P "$MQTT_PASSWORD"; then break; fi
+            sleep 1
+          done
+          check -u "$MQTT_USERNAME" -P "$MQTT_PASSWORD"
+          denied
+          denied -u "$MQTT_USERNAME" -P invalid
+          check -u "$MQTT_USERNAME" -P "$MQTT_PASSWORD"

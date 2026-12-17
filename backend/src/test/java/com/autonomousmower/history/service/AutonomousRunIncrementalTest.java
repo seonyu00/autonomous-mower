@@ -23,7 +23,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 @DataJpaTest(properties="spring.jpa.show-sql=false")
 @AutoConfigureTestDatabase(replace=AutoConfigureTestDatabase.Replace.NONE)
-@Import({AutonomousRunService.class, RunSignalPersistence.class, AutonomousRunDatabaseTest.Json.class})
+@Import({AutonomousRunService.class, RunSignalPersistence.class, AutonomousRunDatabaseTest.Json.class,
+        MowingAreaService.class, com.autonomousmower.workzone.service.GeoJsonPolygonMapper.class})
 @Transactional(propagation=Propagation.NOT_SUPPORTED)
 @EnabledIfEnvironmentVariable(named="RUN_TEST_JDBC_URL",matches="jdbc:postgresql://127\\.0\\.0\\.1:[0-9]+/mower_run_test")
 class AutonomousRunIncrementalTest {

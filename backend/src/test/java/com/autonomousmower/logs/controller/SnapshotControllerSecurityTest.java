@@ -36,6 +36,7 @@ import org.springframework.test.web.servlet.MockMvc;
         RestAuthenticationEntryPoint.class,
         RestAccessDeniedHandler.class
 })
+@MockBean(com.autonomousmower.auth.service.EdgeWorkZoneTokenService.class)
 class SnapshotControllerSecurityTest {
 
     private static final byte[] JPEG = new byte[]{

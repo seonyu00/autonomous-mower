@@ -5,6 +5,7 @@ services:
     ports: !override
       - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
   mosquitto:
+    environment: !reset {}
     image: eclipse-mosquitto@sha256:a908c65cc8e67ec9d292ef27c2c0360dbaaee7eb1b935cdd194e67697f15dea1
     ports: !override
       - "127.0.0.1:18883:8883"
@@ -14,7 +15,7 @@ services:
       # 과거 개발 브로커의 retained 메시지를 시연 환경에 재전달하지 않는다.
       - mosquitto-pc-data:/mosquitto/data
       - mosquitto-log:/mosquitto/log
-    tmpfs:
+    tmpfs: !override
       - /mosquitto/private
     entrypoint: ["/bin/sh", "-ec"]
     command:

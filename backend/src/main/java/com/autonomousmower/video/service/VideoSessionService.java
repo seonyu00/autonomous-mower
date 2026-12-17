@@ -34,7 +34,7 @@ public class VideoSessionService {
     public VideoSessionService(
             RobotService robotService,
             RealtimePublisher realtimePublisher,
-            @Value("${video.whep-base-url:http://100.92.7.56:8889}") String whepBaseUrl,
+            @Value("${video.whep-base-url:http://127.0.0.1:8889}") String whepBaseUrl,
             Clock clock
     ) {
         this.robotService = robotService;

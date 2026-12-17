@@ -17,6 +17,7 @@ import org.springframework.test.web.servlet.MockMvc;
 
 @WebMvcTest(AccountController.class)
 @Import({SecurityConfig.class, JwtAuthenticationFilter.class, RestAuthenticationEntryPoint.class, RestAccessDeniedHandler.class})
+@MockBean(com.autonomousmower.auth.service.EdgeWorkZoneTokenService.class)
 class AccountControllerTest {
     @Autowired MockMvc mvc;
     @MockBean AccountService accounts;
