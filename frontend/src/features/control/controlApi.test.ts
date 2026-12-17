@@ -136,7 +136,7 @@ describe('control command prechecks', () => {
     }
   });
 
-  it.each(['pagehide', 'edge-rejection', 'transient-failure', 'version-conflict'] as const)('AUTO 갱신을 %s 상황에 맞게 처리한다', async (ending) => {
+  it.each(['pagehide', 'edge-rejection', 'transient-failure', 'version-conflict', 'expiry'] as const)('AUTO 갱신을 %s 상황에 맞게 처리한다', async (ending) => {
     const previousMock = env.enableMockControl;
     env.enableMockControl = false;
     vi.useFakeTimers();
@@ -153,20 +153,32 @@ describe('control command prechecks', () => {
       // 준비 중인 장비는 실제 모드를 idle로 보고할 수 있다.
       useControlStore.getState().patchControlState(TEST_ROBOT_ID, { mode: 'idle' });
       if (ending === 'transient-failure') {
-        post.mockRejectedValueOnce(new ApiError('temporary timeout', 'network'));
+        window.dispatchEvent(new Event('offline'));
+        post.mockRejectedValueOnce(new ApiError('temporary timeout', 'network'))
+          .mockRejectedValueOnce(new ApiError('temporary server error', 'server', 503));
       } else if (ending === 'version-conflict') {
         post.mockRejectedValueOnce(new ApiError('version conflict', 'validation', 409));
+      } else if (ending === 'expiry') {
+        post.mockRejectedValue(new ApiError('offline', 'network'));
       }
       await vi.advanceTimersByTimeAsync(750);
       expect(post).toHaveBeenCalledTimes(3);
       let expectedCalls = 3;
       if (ending === 'transient-failure') {
-        await vi.advanceTimersByTimeAsync(150);
+        await vi.advanceTimersByTimeAsync(250);
         expect(post).toHaveBeenCalledTimes(4);
-        await vi.advanceTimersByTimeAsync(750);
+        await vi.advanceTimersByTimeAsync(250);
         expect(post).toHaveBeenCalledTimes(5);
-        expectedCalls = 5;
+        await vi.advanceTimersByTimeAsync(750);
+        expect(post).toHaveBeenCalledTimes(6);
+        expectedCalls = 6;
         window.dispatchEvent(new Event('pagehide'));
+      } else if (ending === 'expiry') {
+        await vi.advanceTimersByTimeAsync(5250);
+        expectedCalls = post.mock.calls.length;
+        expect(expectedCalls).toBeGreaterThan(3);
+        post.mockResolvedValue(undefined);
+        window.dispatchEvent(new Event('online'));
       } else if (ending === 'pagehide') {
         window.dispatchEvent(new Event('pagehide'));
       } else if (ending === 'edge-rejection') {

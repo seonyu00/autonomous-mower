@@ -94,13 +94,14 @@ function keepAutonomy(robotId: string, commandId: string, lockVersion: number, s
   let stopped = false;
   let timer: number | undefined;
   let pending: AbortController | undefined;
-  let retrying = false;
+  let retryUntil = performance.now() + 3000;
+  const abortPending = () => pending?.abort();
   const stop = () => {
     stopped = true;
     window.clearTimeout(timer);
     pending?.abort();
     window.removeEventListener('pagehide', stop);
-    window.removeEventListener('offline', stop);
+    window.removeEventListener('offline', abortPending);
   };
   const renew = async () => {
     const auth = useAuthStore.getState();
@@ -109,22 +110,24 @@ function keepAutonomy(robotId: string, commandId: string, lockVersion: number, s
     const rejected = event?.commandId === commandId
       && (event.status === 'rejected' || event.status === 'failed' || event.status === 'edge-timeout');
     // 장비 텔레메트리는 실제 모드를 보고한다. 승인된 AUTO의 변경은 제어권 버전으로 확인한다.
-    if (stopped || auth.sessionVersion !== sessionVersion || control.lockVersion !== lockVersion
+    if (stopped || performance.now() >= retryUntil
+        || auth.sessionVersion !== sessionVersion || control.lockVersion !== lockVersion
         || control.controlOwner !== auth.user?.id || control.lockState !== 'held'
         || control.emergency || rejected) {
       stop();
       return;
     }
+    const sentAt = performance.now();
     pending = new AbortController();
     const timeout = window.setTimeout(() => pending?.abort(), 1000);
     try {
       await httpClient.post(path, { commandId, lockVersion }, { signal: pending.signal });
-      retrying = false;
+      // 운영 서버의 기존 갱신 유효시간 안에서만 같은 요청을 다시 보낸다.
+      retryUntil = sentAt + 6000;
       if (!stopped) timer = window.setTimeout(() => void renew(), 750);
     } catch (error) {
-      if (!stopped && !retrying && error instanceof ApiError && (error.kind === 'network' || error.kind === 'server')) {
-        retrying = true;
-        timer = window.setTimeout(() => void renew(), 150);
+      if (!stopped && error instanceof ApiError && (error.kind === 'network' || error.kind === 'server')) {
+        timer = window.setTimeout(() => void renew(), 250);
       } else {
         stop();
       }
@@ -134,7 +137,7 @@ function keepAutonomy(robotId: string, commandId: string, lockVersion: number, s
     }
   };
   window.addEventListener('pagehide', stop);
-  window.addEventListener('offline', stop);
+  window.addEventListener('offline', abortPending);
   void renew();
 }
 

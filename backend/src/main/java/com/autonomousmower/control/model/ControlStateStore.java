@@ -130,7 +130,7 @@ public class ControlStateStore {
             refreshExpiration(now);
             if (!owner.equals(controlOwner) || !hasAutonomyAuthority(commandId, version, now)) return false;
             autonomyBrowserConfirmed = true;
-            autonomyBrowserDeadline = now.plusSeconds(6);
+            autonomyBrowserDeadline = now.plusSeconds(10);
             return true;
         }
 
